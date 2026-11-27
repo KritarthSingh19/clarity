@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Clarity</string>
+
+    <!-- Navigation -->
+    <string name="nav_today">Today</string>
+    <string name="nav_trends">Trends</string>
+    <string name="nav_sleep">Sleep</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Today -->
+    <string name="today_title">Today</string>
+    <string name="today_screen_time">Screen time</string>
+    <string name="today_unlocks">Unlocks</string>
+    <string name="today_sessions">Sessions</string>
+    <string name="today_longest_session">Longest session</string>
+    <string name="today_wake_time">Woke up</string>
+    <string name="today_hourly_title">Hour by hour</string>
+    <string name="today_no_data">No activity recorded yet</string>
+
+    <!-- Trends -->
+    <string name="trends_title">Trends</string>
+    <string name="trends_range_7">7 days</string>
+    <string name="trends_range_30">30 days</string>
+    <string name="trends_avg_screen_time">Average screen time</string>
+    <string name="trends_avg_unlocks">Average unlocks</string>
+    <string name="trends_avg_sleep">Average sleep</string>
+    <string name="trends_screen_time_chart">Screen time per day</string>
+    <string name="trends_unlocks_chart">Unlocks per day</string>
+
+    <!-- Sleep -->
+    <string name="sleep_title">Sleep</string>
+    <string name="sleep_last_night">Last night</string>
+    <string name="sleep_estimated">Estimated</string>
+    <string name="sleep_corrected">Corrected by you</string>
+    <string name="sleep_no_data">No sleep window found for this night</string>
+    <string name="sleep_edit">Adjust</string>
+    <string name="sleep_reset">Use estimate</string>
+    <string name="sleep_bedtime">Bedtime</string>
+    <string name="sleep_wake">Wake</string>
+    <string name="sleep_duration">Duration</string>
+    <string name="sleep_save">Save</string>
+    <string name="sleep_invalid_range">Wake time must be after bedtime</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_desc">Require fingerprint, face or screen lock to open Clarity</string>
+    <string name="settings_retention">Keep data for</string>
+    <string name="settings_retention_days">%1$d days</string>
+    <string name="settings_export_csv">Export CSV</string>
+    <string name="settings_export_csv_desc">Save your daily numbers to a file you choose</string>
+    <string name="settings_export_done">Exported %1$d days</string>
+    <string name="settings_delete_all">Delete all data</string>
+    <string name="settings_delete_all_desc">Removes everything Clarity has stored on this phone</string>
+    <string name="settings_delete_confirm_title">Delete all data?</string>
+    <string name="settings_delete_confirm_body">This permanently removes all history and sleep corrections. It cannot be undone.</string>
+    <string name="settings_delete_confirm">Delete</string>
+    <string name="settings_deleted">All data deleted</string>
+    <string name="settings_privacy_note">Clarity has no internet access. Your data never leaves this phone and is not backed up.</string>
+
+    <!-- Usage access onboarding -->
+    <string name="usage_access_title">Allow Usage Access</string>
+    <string name="usage_access_body">Clarity reads screen on/off and unlock events that Android already keeps on this phone. Nothing is sent anywhere.</string>
+    <string name="usage_access_open_settings">Open settings</string>
+    <string name="usage_access_missing_banner">Usage Access is off. Turn it on to see your data.</string>
+    <string name="backfill_in_progress">Reading history from your phone…</string>
+
+    <!-- App lock -->
+    <string name="lock_title">Clarity is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Clarity</string>
+    <string name="lock_prompt_subtitle">Confirm it is you</string>
+    <string name="lock_unavailable">Set up a screen lock or biometrics on this phone to use app lock</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_retry">Try again</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="duration_hours_minutes">%1$dh %2$02dm</string>
+    <string name="duration_minutes">%1$d min</string>
+
+    <!-- Widgets -->
+    <string name="widget_small_label">Clarity · Today</string>
+    <string name="widget_small_description">Screen time and unlocks today</string>
+    <string name="widget_medium_label">Clarity · Today and sleep</string>
+    <string name="widget_medium_description">Today’s screen time and unlocks plus last night’s sleep</string>
+    <string name="widget_screen_time">Screen time</string>
+    <string name="widget_unlocks">Unlocks</string>
+    <string name="widget_last_night">Last night</string>
+    <string name="widget_no_sleep">No sleep data</string>
+    <string name="widget_needs_access">Open Clarity to enable Usage Access</string>
+</resources>
