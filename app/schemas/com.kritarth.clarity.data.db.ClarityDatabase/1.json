@@ -1,0 +1,71 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "clarity-schema-v1",
+    "entities": [
+      {
+        "tableName": "screen_session",
+        "createSql": "CREATE TABLE IF NOT EXISTS screen_session (start_ms INTEGER NOT NULL PRIMARY KEY, end_ms INTEGER NOT NULL)",
+        "fields": [
+          { "columnName": "start_ms", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "end_ms", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "columnNames": ["start_ms"] },
+        "indices": [
+          { "name": "index_screen_session_end_ms", "unique": false, "columnNames": ["end_ms"] }
+        ]
+      },
+      {
+        "tableName": "daily_stats",
+        "createSql": "CREATE TABLE IF NOT EXISTS daily_stats (epoch_day INTEGER NOT NULL PRIMARY KEY, unlocks INTEGER NOT NULL, screen_ms INTEGER NOT NULL, sessions INTEGER NOT NULL, longest_ms INTEGER NOT NULL, wake_ms INTEGER, complete INTEGER NOT NULL, hourly_screen TEXT NOT NULL, hourly_unlocks TEXT NOT NULL)",
+        "fields": [
+          { "columnName": "epoch_day", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "unlocks", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "screen_ms", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "sessions", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "longest_ms", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "wake_ms", "affinity": "INTEGER", "notNull": false },
+          { "columnName": "complete", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "hourly_screen", "affinity": "TEXT", "notNull": true },
+          { "columnName": "hourly_unlocks", "affinity": "TEXT", "notNull": true }
+        ],
+        "primaryKey": { "columnNames": ["epoch_day"] },
+        "indices": []
+      },
+      {
+        "tableName": "unlock",
+        "createSql": "CREATE TABLE IF NOT EXISTS unlock (ts_ms INTEGER NOT NULL PRIMARY KEY)",
+        "fields": [
+          { "columnName": "ts_ms", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "columnNames": ["ts_ms"] },
+        "indices": []
+      },
+      {
+        "tableName": "sleep_window",
+        "createSql": "CREATE TABLE IF NOT EXISTS sleep_window (night_epoch_day INTEGER NOT NULL PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, source INTEGER NOT NULL)",
+        "fields": [
+          { "columnName": "night_epoch_day", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "start_ms", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "end_ms", "affinity": "INTEGER", "notNull": true },
+          { "columnName": "source", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "columnNames": ["night_epoch_day"] },
+        "indices": [
+          { "name": "index_sleep_window_end_ms", "unique": false, "columnNames": ["end_ms"] }
+        ]
+      },
+      {
+        "tableName": "meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS meta (key TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)",
+        "fields": [
+          { "columnName": "key", "affinity": "TEXT", "notNull": true },
+          { "columnName": "value", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "columnNames": ["key"] },
+        "indices": []
+      }
+    ]
+  }
+}
