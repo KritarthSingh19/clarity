@@ -91,4 +91,53 @@
     <string name="widget_last_night">Last night</string>
     <string name="widget_no_sleep">No sleep data</string>
     <string name="widget_needs_access">Open Clarity to enable Usage Access</string>
+
+    <!-- UI additions (task 192) -->
+    <plurals name="unlocks_count">
+        <item quantity="one">%1$d unlock</item>
+        <item quantity="other">%1$d unlocks</item>
+    </plurals>
+    <string name="axis_hours">%1$dh</string>
+
+    <string name="today_vs_usual_above">%1$d%% above usual</string>
+    <string name="today_vs_usual_below">%1$d%% below usual</string>
+    <string name="today_hour_hint">Touch a bar to see that hour</string>
+    <string name="today_hour_tooltip">%1$s · %2$s · %3$s</string>
+    <string name="today_hour_summary">Screen time by hour. Busiest hour %1$s with %2$s.</string>
+    <string name="today_hour_summary_empty">Screen time by hour. No activity yet.</string>
+    <string name="a11y_ring_summary">Screen time %1$s, %2$d%% of your usual day</string>
+    <string name="today_empty_value">–</string>
+
+    <string name="trends_hint">Touch a bar to see that day</string>
+    <string name="trends_tooltip">%1$s · %2$s</string>
+    <string name="trends_summary_screen">Screen time per day. Average %1$s, highest %2$s on %3$s.</string>
+    <string name="trends_summary_unlocks">Unlocks per day. Average %1$d, highest %2$d on %3$s.</string>
+    <string name="trends_summary_empty">No data in this range.</string>
+    <string name="trends_day_item">%1$s: %2$s</string>
+
+    <string name="sleep_previous_nights">Previous nights</string>
+    <string name="sleep_axis_hint">21:00 – 11:00</string>
+    <string name="sleep_night_ending">Night ending %1$s</string>
+    <string name="sleep_summary">Slept from %1$s to %2$s, %3$s</string>
+    <string name="sleep_timeline_empty">No sleep window for this night</string>
+    <string name="sleep_editor_title">Adjust sleep</string>
+    <string name="sleep_saving">Saving</string>
+    <string name="sleep_saved">Sleep saved</string>
+    <string name="sleep_selected_night">Selected night</string>
+
+    <string name="settings_export_failed">Export failed</string>
+    <string name="settings_lock_confirm_subtitle">Confirm to turn on app lock</string>
+    <string name="settings_retention_choose">Choose how long to keep data</string>
+
+    <string name="usage_access_step_1">Tap “Open settings” below.</string>
+    <string name="usage_access_step_2">Pick Clarity in the list.</string>
+    <string name="usage_access_step_3">Switch on “Permit usage access”, then come back.</string>
+    <string name="usage_access_privacy">Clarity has no internet access, so this data can never leave your phone.</string>
+    <string name="usage_access_step_label">Step %1$d: %2$s</string>
+
+    <string name="lock_failed">Not recognised. Try again.</string>
+    <string name="lock_icon_description">Locked</string>
+
+    <string name="common_loading">Loading</string>
+    <string name="today_sync_failed_banner">Could not read your usage history</string>
 </resources>

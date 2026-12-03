@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 270 degree open ring, round caps, sweep from violet to cyan. -->
+    <path
+        android:pathData="M54,32A22,22 0 1,1 32,54"
+        android:fillColor="#00000000"
+        android:strokeWidth="9"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="32"
+                android:endX="76"
+                android:endY="76">
+                <item android:offset="0" android:color="#FFA090FF" />
+                <item android:offset="1" android:color="#FF3CD7F0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dot in the gap of the ring. -->
+    <path
+        android:pathData="M40,40m-3.2,0a3.2,3.2 0 1,0 6.4,0a3.2,3.2 0 1,0 -6.4,0"
+        android:fillColor="#FFC0B5FF" />
+</vector>
