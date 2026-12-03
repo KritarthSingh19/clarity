@@ -1,6 +1,8 @@
 package com.kritarth.clarity.widget
 
 import android.content.Context
+import android.content.Intent
+import androidx.glance.LocalContext
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
@@ -64,13 +66,14 @@ internal fun FrostedFrame(
     description: String,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
             .cornerRadius(WidgetCornerRadius)
             .background(WidgetColors.fill)
             .semantics { contentDescription = description }
-            .clickable(actionStartActivity<MainActivity>()),
+            .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
     ) {
         Box(
             modifier = GlanceModifier
