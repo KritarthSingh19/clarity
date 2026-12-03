@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +78,7 @@ fun GlassBottomBar(
     val density = LocalDensity.current
     val shape = remember { RoundedCornerShape(Dim.radiusXl) }
     val blurLayer = rememberGraphicsLayer()
-    remember(blurLayer, density) {
+    SideEffect {
         val r = with(density) { 32.dp.toPx() }
         blurLayer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
     }
