@@ -25,7 +25,8 @@
                 android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_widget_smartphone"
-                android:tint="#4328C8" />
+                android:tint="#4328C8"
+                tools:ignore="UseAppTint" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -73,7 +74,8 @@
                 android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_widget_lock_open"
-                android:tint="#4328C8" />
+                android:tint="#4328C8"
+                tools:ignore="UseAppTint" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -122,7 +124,8 @@
                 android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_widget_bedtime"
-                android:tint="#3B3FB5" />
+                android:tint="#3B3FB5"
+                tools:ignore="UseAppTint" />
 
             <TextView
                 android:layout_width="wrap_content"
