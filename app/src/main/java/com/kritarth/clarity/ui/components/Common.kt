@@ -6,6 +6,10 @@ import android.view.WindowManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -625,7 +629,7 @@ fun Modifier.scrubGestures(
         }
     }
     .pointerInput(count) {
-        androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+        detectHorizontalDragGestures { change, _ ->
             onSelect(bucketIndex(change.position.x, size.width.toFloat(), count))
         }
     }
