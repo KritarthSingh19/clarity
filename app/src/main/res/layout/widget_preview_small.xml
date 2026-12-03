@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Static widget-picker preview (RemoteViews-safe views only). Sample numbers are illustrative. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_bg"
@@ -18,7 +19,8 @@
             android:layout_height="16dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_smartphone"
-            android:tint="#4328C8" />
+            android:tint="#4328C8"
+            tools:ignore="UseAppTint" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -67,7 +69,8 @@
             android:layout_height="16dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_lock_open"
-            android:tint="#4328C8" />
+            android:tint="#4328C8"
+            tools:ignore="UseAppTint" />
 
         <TextView
             android:layout_width="wrap_content"
