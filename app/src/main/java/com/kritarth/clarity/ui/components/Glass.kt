@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -140,7 +141,7 @@ fun GlassSurface(
     DisposableEffect(claimed, budget) { onDispose { if (claimed) budget.release() } }
 
     val frost = rememberGraphicsLayer()
-    remember(frost, density) {
+    SideEffect {
         val r = with(density) { 24.dp.toPx() }
         frost.renderEffect = BlurEffect(r, r, TileMode.Clamp)
     }
