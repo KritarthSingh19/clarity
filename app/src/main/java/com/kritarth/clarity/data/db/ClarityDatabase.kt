@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.kritarth.clarity.domain.model.BackupData
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,6 +57,8 @@ class ClarityDatabase(
     val dailyStats: DailyStatsDao = DailyStatsDao(this)
     val sleepWindows: SleepWindowDao = SleepWindowDao(this)
     val meta: MetaDao = MetaDao(this)
+    val appDaily: AppDailyDao = AppDailyDao(this)
+    val ledger: NotificationLedgerDao = NotificationLedgerDao(this)
 
     /** Runs [block] against the database on the IO dispatcher. Use only for reads. */
     suspend fun <T> read(block: (SupportSQLiteDatabase) -> T): T =
@@ -83,7 +86,7 @@ class ClarityDatabase(
             .flowOn(Dispatchers.IO)
 
     /**
-     * Retention pruning: deletes day rows, sessions, unlocks and sleep windows (user corrections included)
+     * Retention pruning: deletes day rows, sessions, unlocks, per-app rows, ledger entries and sleep windows (user corrections included)
      * older than [retentionDays] before [today]. Returns the number of day rows removed.
      */
     suspend fun applyRetention(
@@ -99,7 +102,49 @@ class ClarityDatabase(
             sessions.deleteEndedBefore(db, cutoffMs)
             unlocks.deleteBefore(db, cutoffMs)
             sleepWindows.deleteBefore(db, cutoffDate)
+            appDaily.deleteBefore(db, cutoffDate)
+            ledger.deleteBefore(db, cutoffDate)
             removedDays
+        }
+    }
+
+    /**
+     * Reads everything a backup contains as one consistent snapshot (writes are blocked meanwhile, observers are
+     * not notified). [createdAtMs] is stored in the result.
+     */
+    suspend fun readBackupData(createdAtMs: Long): BackupData =
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val db = helper.readableDatabase
+                BackupData(
+                    createdAtMs = createdAtMs,
+                    dailyStats = dailyStats.getAll(db),
+                    sessions = sessions.getAll(db),
+                    unlockTimesMs = unlocks.getAll(db),
+                    sleepWindows = sleepWindows.getAll(db),
+                    appDaily = appDaily.getAll(db),
+                )
+            }
+        }
+
+    /**
+     * Restore: replaces all history (days, sessions, unlocks, sleep windows, per-app rows) by [data] in ONE
+     * transaction and clears the sync cursor. Any failure rolls everything back and rethrows, leaving the existing
+     * data untouched. The notification ledger is kept (it only prevents duplicate notifications).
+     */
+    suspend fun replaceAllHistory(data: BackupData) {
+        write { db ->
+            dailyStats.deleteAll(db)
+            sessions.deleteAll(db)
+            unlocks.deleteAll(db)
+            sleepWindows.deleteAll(db)
+            appDaily.deleteAll(db)
+            dailyStats.upsertAll(db, data.dailyStats)
+            sessions.insertAll(db, data.sessions)
+            unlocks.insertAll(db, data.unlockTimesMs)
+            data.sleepWindows.forEach { sleepWindows.put(db, it) }
+            appDaily.insertAll(db, data.appDaily)
+            meta.clearSyncCursor(db)
         }
     }
 
