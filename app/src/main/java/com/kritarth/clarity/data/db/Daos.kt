@@ -44,6 +44,28 @@ class ScreenSessionDao internal constructor(private val database: ClarityDatabas
         return sessions.size
     }
 
+    /** Every stored session ascending (backup export). */
+    fun getAll(db: SupportSQLiteDatabase): List<ScreenSession> =
+        db.query("SELECT start_ms, end_ms FROM screen_session ORDER BY start_ms ASC").use { c ->
+            val out = ArrayList<ScreenSession>(c.count)
+            while (c.moveToNext()) out.add(ScreenSession(c.getLong(0), c.getLong(1)))
+            out
+        }
+
+    /** Deletes every session (restore). */
+    fun deleteAll(db: SupportSQLiteDatabase): Int = db.delete(Schema.SESSION_TABLE, null, null)
+
+    /** Inserts sessions (restore); a duplicate start replaces the earlier row. */
+    fun insertAll(db: SupportSQLiteDatabase, sessions: List<ScreenSession>) {
+        sessions.forEach { s ->
+            val values = ContentValues(2).apply {
+                put("start_ms", s.startMs)
+                put("end_ms", s.endMs)
+            }
+            db.insert(Schema.SESSION_TABLE, SQLiteDatabase.CONFLICT_REPLACE, values)
+        }
+    }
+
     /** Deletes sessions that ended before [cutoffMs]. Returns the rows removed. */
     fun deleteEndedBefore(db: SupportSQLiteDatabase, cutoffMs: Long): Int =
         db.delete(Schema.SESSION_TABLE, "end_ms < ?", arrayOf<Any?>(cutoffMs))
@@ -87,6 +109,25 @@ class UnlockDao internal constructor(private val database: ClarityDatabase) {
 
     fun deleteBefore(db: SupportSQLiteDatabase, cutoffMs: Long): Int =
         db.delete(Schema.UNLOCK_TABLE, "ts_ms < ?", arrayOf<Any?>(cutoffMs))
+
+    /** Every stored unlock timestamp ascending (backup export). */
+    fun getAll(db: SupportSQLiteDatabase): List<Long> =
+        db.query("SELECT ts_ms FROM unlock ORDER BY ts_ms ASC").use { c ->
+            val out = ArrayList<Long>(c.count)
+            while (c.moveToNext()) out.add(c.getLong(0))
+            out
+        }
+
+    /** Deletes every unlock (restore). */
+    fun deleteAll(db: SupportSQLiteDatabase): Int = db.delete(Schema.UNLOCK_TABLE, null, null)
+
+    /** Inserts unlock timestamps (restore); duplicates are ignored. */
+    fun insertAll(db: SupportSQLiteDatabase, timestampsMs: List<Long>) {
+        timestampsMs.forEach { ts ->
+            val values = ContentValues(1).apply { put("ts_ms", ts) }
+            db.insert(Schema.UNLOCK_TABLE, SQLiteDatabase.CONFLICT_IGNORE, values)
+        }
+    }
 
     suspend fun getTimestamps(fromMs: Long, toMs: Long): List<Long> =
         database.read { timestamps(it, fromMs, toMs) }
@@ -164,6 +205,9 @@ class DailyStatsDao internal constructor(private val database: ClarityDatabase) 
     /** Deletes days before [cutoff] (exclusive). Returns the number of days removed. */
     fun deleteBefore(db: SupportSQLiteDatabase, cutoff: LocalDate): Int =
         db.delete(Schema.DAILY_TABLE, "epoch_day < ?", arrayOf<Any?>(cutoff.toEpochDay()))
+
+    /** Deletes every day (restore). */
+    fun deleteAll(db: SupportSQLiteDatabase): Int = db.delete(Schema.DAILY_TABLE, null, null)
 
     fun observeDay(date: LocalDate): Flow<DailyStats> =
         database.observe { get(it, date) ?: DailyStats.empty(date) }
@@ -270,6 +314,9 @@ class SleepWindowDao internal constructor(private val database: ClarityDatabase)
     fun deleteBefore(db: SupportSQLiteDatabase, cutoff: LocalDate): Int =
         db.delete(Schema.SLEEP_TABLE, "night_epoch_day < ?", arrayOf<Any?>(cutoff.toEpochDay()))
 
+    /** Deletes every window, user corrections included (restore). */
+    fun deleteAll(db: SupportSQLiteDatabase): Int = db.delete(Schema.SLEEP_TABLE, null, null)
+
     fun observe(nightEndingOn: LocalDate): Flow<SleepWindow?> = database.observe { get(it, nightEndingOn) }
 
     fun observeRange(startInclusive: LocalDate, endInclusive: LocalDate): Flow<List<SleepWindow>> =
@@ -317,6 +364,12 @@ class MetaDao internal constructor(private val database: ClarityDatabase) {
         }
         db.insert(Schema.META_TABLE, SQLiteDatabase.CONFLICT_REPLACE, values)
     }
+
+    /** Removes one key; true when it existed. */
+    fun remove(db: SupportSQLiteDatabase, key: String): Boolean =
+        db.delete(Schema.META_TABLE, "key = ?", arrayOf<Any?>(key)) > 0
+
+    fun clearSyncCursor(db: SupportSQLiteDatabase): Boolean = remove(db, Schema.META_SYNC_CURSOR_MS)
 
     suspend fun getSyncCursorMs(): Long? = database.read { get(it, Schema.META_SYNC_CURSOR_MS) }
 
