@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window base: first dark backdrop stop. -->
+    <color name="clarity_window_bg">#FF0A0A22</color>
+</resources>
