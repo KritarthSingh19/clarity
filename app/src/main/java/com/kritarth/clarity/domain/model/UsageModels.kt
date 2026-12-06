@@ -158,4 +158,6 @@ data class WidgetSnapshot(
     val lastNightSleep: SleepWindow?,
     val updatedAtMs: Long,
     val hasUsageAccess: Boolean,
+    /** Progress of today's active goals (empty when both goals are off). Added in v1.1; defaulted for compatibility. */
+    val goalProgress: List<GoalProgress> = emptyList(),
 )
