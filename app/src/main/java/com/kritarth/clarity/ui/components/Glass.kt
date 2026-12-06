@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,7 +50,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -178,9 +179,13 @@ fun GlassSurface(
                 val noiseBrush = noise?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
                 val borderSize = Size(size.width - strokeW, size.height - strokeW)
                 val blurSource = if (claimed) backdrop else null
+                // Detached Density: never hand the draw scope itself to GraphicsLayer.record.
+                val recordDensity = Density(density, fontScale)
+                val recordDirection = layoutDirection
+                val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 onDrawWithContent {
                     if (blurSource != null) {
-                        frost.record {
+                        frost.record(recordDensity, recordDirection, recordSize) {
                             translate(-(posX + blurSource.marginPx), -(posY + blurSource.marginPx)) {
                                 drawLayer(blurSource.layer)
                             }
@@ -249,9 +254,14 @@ fun ClarityBackdrop(state: BackdropState, modifier: Modifier = Modifier) {
                     translationX = t * driftX
                     translationY = t * driftY
                 }
-                .drawBehind {
-                    state.layer.record { drawBackdropContent(c) }
-                    drawLayer(state.layer)
+                .drawWithCache {
+                    // Recorded here, in the backdrop's own node (not inside any other layer's recording),
+                    // with a detached Density so the draw scope is never its own Density.
+                    val recordDensity = Density(density, fontScale)
+                    val recordDirection = layoutDirection
+                    val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                    state.layer.record(recordDensity, recordDirection, recordSize) { drawBackdropContent(c) }
+                    onDrawBehind { drawLayer(state.layer) }
                 },
         )
     }
