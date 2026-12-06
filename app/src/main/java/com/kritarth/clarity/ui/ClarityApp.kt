@@ -22,9 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -98,7 +96,6 @@ fun ClarityApp(rootViewModel: RootViewModel) {
     val haptics = rememberHaptics()
     val noise = rememberNoiseTile()
     val backdropLayer = rememberGraphicsLayer()
-    val contentLayer = rememberGraphicsLayer()
     val backdrop = remember(backdropLayer, density) {
         BackdropState(backdropLayer, with(density) { 48.dp.roundToPx() }.toFloat())
     }
@@ -131,15 +128,10 @@ fun ClarityApp(rootViewModel: RootViewModel) {
         LocalGlassBudget provides budget,
     ) {
         Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .drawWithContent {
-                        contentLayer.record { this@drawWithContent.drawContent() }
-                        drawLayer(contentLayer)
-                    },
-            ) {
-                ClarityBackdrop(backdrop)
+            // The backdrop is a sibling drawn first: it is recorded once in its own node and never inside
+            // another layer's recording (nested GraphicsLayer.record overflowed the stack on launch).
+            ClarityBackdrop(backdrop)
+            Box(Modifier.fillMaxSize()) {
                 Crossfade(
                     targetState = stage,
                     animationSpec = tween(motion.ms(250), easing = ClarityEasing.Standard),
@@ -189,7 +181,7 @@ fun ClarityApp(rootViewModel: RootViewModel) {
                             navigateTo(Tabs[index].route)
                         }
                     },
-                    contentLayer = contentLayer,
+                    contentLayer = backdrop.layer,
                 )
             }
         }
