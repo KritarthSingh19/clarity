@@ -180,7 +180,7 @@ fun GlassSurface(
                 val borderSize = Size(size.width - strokeW, size.height - strokeW)
                 val blurSource = if (claimed) backdrop else null
                 // Detached Density: never hand the draw scope itself to GraphicsLayer.record.
-                val recordDensity = Density(density, fontScale)
+                val recordDensity = Density(this.density, this.fontScale)
                 val recordDirection = layoutDirection
                 val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 onDrawWithContent {
@@ -257,7 +257,7 @@ fun ClarityBackdrop(state: BackdropState, modifier: Modifier = Modifier) {
                 .drawWithCache {
                     // Recorded here, in the backdrop's own node (not inside any other layer's recording),
                     // with a detached Density so the draw scope is never its own Density.
-                    val recordDensity = Density(density, fontScale)
+                    val recordDensity = Density(this.density, this.fontScale)
                     val recordDirection = layoutDirection
                     val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                     state.layer.record(recordDensity, recordDirection, recordSize) { drawBackdropContent(c) }
