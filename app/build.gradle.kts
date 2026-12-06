@@ -11,9 +11,13 @@ android {
         applicationId = "com.kritarth.clarity"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // app_name is generated per build type (never hardcoded in the manifest or strings.xml) so the debug
+        // build ("Clarity (debug)", applicationId ...clarity.debug) installs next to the release app.
+        resValue("string", "app_name", "Clarity")
 
         // The target phone is arm64; x86_64 is kept for emulators. SQLCipher ships native libs per ABI.
         ndk {
@@ -33,6 +37,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            resValue("string", "app_name", "Clarity (debug)")
         }
     }
 
@@ -44,6 +51,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = false
+        resValues = true
     }
 
     packaging {
@@ -96,6 +104,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
