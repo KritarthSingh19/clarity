@@ -49,7 +49,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.kritarth.clarity.ui.theme.ClarityType
 import com.kritarth.clarity.ui.theme.Dim
 import com.kritarth.clarity.ui.theme.LocalClarityColors
@@ -108,10 +111,14 @@ fun GlassBottomBar(
                     Offset(size.width, size.height),
                 )
                 val corner = CornerRadius(Dim.radiusXl.toPx() - strokeW / 2f)
+                // Detached Density: never hand the draw scope itself to GraphicsLayer.record.
+                val recordDensity = Density(this.density, this.fontScale)
+                val recordDirection = layoutDirection
+                val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val borderSize = Size(size.width - strokeW, size.height - strokeW)
                 onDrawWithContent {
                     if (full) {
-                        blurLayer.record {
+                        blurLayer.record(recordDensity, recordDirection, recordSize) {
                             translate(-posX, -posY) { drawLayer(contentLayer) }
                         }
                         drawLayer(blurLayer)
