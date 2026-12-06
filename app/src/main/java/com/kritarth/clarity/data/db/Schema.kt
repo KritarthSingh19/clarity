@@ -2,18 +2,49 @@ package com.kritarth.clarity.data.db
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Table and column names of the Clarity database (schema version 1, see docs/ARCHITECTURE.md section 9). */
+/**
+ * Table and column names of the Clarity database (schema version 2, see docs/ARCHITECTURE.md sections 9 and 13).
+ * Version 2 only adds tables ([APP_DAILY_TABLE], [LEDGER_TABLE]); every version 1 table is untouched.
+ */
 internal object Schema {
-    const val VERSION = 1
+    const val VERSION = 2
 
     const val SESSION_TABLE = "screen_session"
     const val DAILY_TABLE = "daily_stats"
     const val UNLOCK_TABLE = "unlock"
     const val SLEEP_TABLE = "sleep_window"
     const val META_TABLE = "meta"
+    const val APP_DAILY_TABLE = "app_daily"
+    const val LEDGER_TABLE = "notification_ledger"
 
     /** All tables, used by wipe operations. */
-    val ALL_TABLES: List<String> = listOf(SESSION_TABLE, DAILY_TABLE, UNLOCK_TABLE, SLEEP_TABLE, META_TABLE)
+    val ALL_TABLES: List<String> = listOf(
+        SESSION_TABLE, DAILY_TABLE, UNLOCK_TABLE, SLEEP_TABLE, META_TABLE, APP_DAILY_TABLE, LEDGER_TABLE,
+    )
+
+    /** Meta key holding the last synced timestamp of the per-app pass (its own cursor, see AppUsageRepositoryImpl). */
+    const val META_APP_SYNC_CURSOR_MS = "app_sync_cursor_ms"
+
+    /** Version 2 additions, shared by a fresh install ([create]) and the 1 -> 2 migration. All idempotent. */
+    val V2_STATEMENTS: List<String> = listOf(
+        """
+        CREATE TABLE IF NOT EXISTS app_daily (
+            epoch_day INTEGER NOT NULL,
+            package_name TEXT NOT NULL,
+            foreground_ms INTEGER NOT NULL,
+            first_after_unlock INTEGER NOT NULL,
+            PRIMARY KEY (epoch_day, package_name)
+        )
+        """.trimIndent(),
+        "CREATE INDEX IF NOT EXISTS index_app_daily_package_name ON app_daily (package_name)",
+        """
+        CREATE TABLE IF NOT EXISTS notification_ledger (
+            kind INTEGER NOT NULL,
+            epoch_day INTEGER NOT NULL,
+            PRIMARY KEY (kind, epoch_day)
+        )
+        """.trimIndent(),
+    )
 
     /** Sleep source column values. */
     const val SOURCE_ESTIMATED = 0
@@ -67,6 +98,7 @@ internal object Schema {
 
     fun create(db: SupportSQLiteDatabase) {
         CREATE_STATEMENTS.forEach { db.execSQL(it) }
+        V2_STATEMENTS.forEach { db.execSQL(it) }
     }
 }
 
@@ -79,9 +111,19 @@ internal abstract class Migration(val from: Int, val to: Int) {
     abstract fun migrate(db: SupportSQLiteDatabase)
 }
 
+/**
+ * 1 -> 2 (Clarity 1.1): adds the per-app table and the notification ledger. Purely additive
+ * (`CREATE ... IF NOT EXISTS`), so every stored day, session, unlock and sleep window survives.
+ */
+internal object Migration1To2 : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        Schema.V2_STATEMENTS.forEach { db.execSQL(it) }
+    }
+}
+
 internal object Migrations {
-    /** Ordered upgrade steps. Empty while the schema is at version 1. */
-    val ALL: List<Migration> = emptyList()
+    /** Ordered upgrade steps. */
+    val ALL: List<Migration> = listOf(Migration1To2)
 
     /** Applies the chain of steps from [oldVersion] to [newVersion]; throws if a step is missing. */
     fun upgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {

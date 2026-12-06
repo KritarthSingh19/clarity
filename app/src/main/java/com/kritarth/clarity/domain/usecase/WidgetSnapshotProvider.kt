@@ -2,6 +2,7 @@ package com.kritarth.clarity.domain.usecase
 
 import com.kritarth.clarity.domain.model.SleepWindow
 import com.kritarth.clarity.domain.model.WidgetSnapshot
+import com.kritarth.clarity.domain.repository.GoalsRepository
 import com.kritarth.clarity.domain.repository.SleepRepository
 import com.kritarth.clarity.domain.repository.UsageEventSource
 import com.kritarth.clarity.domain.repository.UsageRepository
@@ -16,6 +17,8 @@ class WidgetSnapshotProvider(
     private val eventSource: UsageEventSource,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** v1.1: when given, today's goal progress is added to the snapshot (empty while both goals are off). */
+    private val goals: GoalsRepository? = null,
 ) {
 
     suspend fun snapshot(): WidgetSnapshot {
@@ -39,6 +42,7 @@ class WidgetSnapshotProvider(
             lastNightSleep = lastNight,
             updatedAtMs = now,
             hasUsageAccess = eventSource.hasUsageAccess(),
+            goalProgress = goals?.observeProgress(today)?.first()?.progress.orEmpty(),
         )
     }
 }
