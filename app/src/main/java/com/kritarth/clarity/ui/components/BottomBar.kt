@@ -112,7 +112,7 @@ fun GlassBottomBar(
                 )
                 val corner = CornerRadius(Dim.radiusXl.toPx() - strokeW / 2f)
                 // Detached Density: never hand the draw scope itself to GraphicsLayer.record.
-                val recordDensity = Density(density, fontScale)
+                val recordDensity = Density(this.density, this.fontScale)
                 val recordDirection = layoutDirection
                 val recordSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val borderSize = Size(size.width - strokeW, size.height - strokeW)
