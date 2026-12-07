@@ -2,7 +2,10 @@ package com.kritarth.clarity.data.db
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Table and column names of the Clarity database (schema version 2, see docs/ARCHITECTURE.md sections 9 and 13). */
+/**
+ * Table and column names of the Clarity database (schema version 2, see docs/ARCHITECTURE.md sections 9 and 13).
+ * Version 2 only adds tables ([APP_DAILY_TABLE], [LEDGER_TABLE]); every version 1 table is untouched.
+ */
 internal object Schema {
     const val VERSION = 2
 
@@ -24,6 +27,9 @@ internal object Schema {
     const val LEDGER_GOAL_UNLOCKS = 2
     const val LEDGER_BEDTIME_REMINDER = 3
     const val LEDGER_WEEKLY_REPORT = 4
+
+    /** Meta key holding the last synced timestamp of the per-app pass (its own cursor, see AppUsageRepositoryImpl). */
+    const val META_APP_SYNC_CURSOR_MS = "app_sync_cursor_ms"
 
     /** Sleep source column values. */
     const val SOURCE_ESTIMATED = 0
@@ -100,6 +106,9 @@ internal object Schema {
         """.trimIndent(),
     )
 
+    /** Alias of [V2_ADDITIONS], kept so code written against either name compiles. */
+    val V2_STATEMENTS: List<String> get() = V2_ADDITIONS
+
     /** Every statement of the current schema, in execution order. */
     val CREATE_STATEMENTS: List<String> = V1_CREATE_STATEMENTS + V2_ADDITIONS
 
@@ -117,13 +126,19 @@ internal abstract class Migration(val from: Int, val to: Int) {
     abstract fun migrate(db: SupportSQLiteDatabase)
 }
 
+/**
+ * 1 -> 2 (Clarity 1.1): adds the per-app table and the notification ledger. Purely additive
+ * (`CREATE ... IF NOT EXISTS`), so every stored day, session, unlock and sleep window survives.
+ */
+internal object Migration1To2 : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        Schema.V2_ADDITIONS.forEach { db.execSQL(it) }
+    }
+}
+
 internal object Migrations {
     /** 1 -> 2: adds per-app daily rows and the notification ledger. All existing rows stay untouched. */
-    val V1_TO_V2: Migration = object : Migration(1, 2) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            Schema.V2_ADDITIONS.forEach { db.execSQL(it) }
-        }
-    }
+    val V1_TO_V2: Migration = Migration1To2
 
     /** Ordered upgrade steps. */
     val ALL: List<Migration> = listOf(V1_TO_V2)
