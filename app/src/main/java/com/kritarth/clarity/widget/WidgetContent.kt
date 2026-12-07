@@ -16,6 +16,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
@@ -39,6 +40,8 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.kritarth.clarity.MainActivity
 import com.kritarth.clarity.R
+import com.kritarth.clarity.domain.model.GoalKind
+import com.kritarth.clarity.domain.model.GoalProgress
 import com.kritarth.clarity.domain.model.SleepWindow
 import com.kritarth.clarity.domain.model.WidgetSnapshot
 import java.time.ZoneId
@@ -55,6 +58,10 @@ internal object WidgetColors {
     val sleep = androidx.glance.color.ColorProvider(day = Color(0xFF3B3FB5), night = Color(0xFFB4C1FF))
     val warning = androidx.glance.color.ColorProvider(day = Color(0xFF8A4B00), night = Color(0xFFFFC266))
     val divider = androidx.glance.color.ColorProvider(day = Color(0x1A15132B), night = Color(0x1AF6F5FF))
+
+    /** Goal bar fill (accentVivid) and the calm fill once a goal is passed (accentSecondary); never red. */
+    val goalFill = androidx.glance.color.ColorProvider(day = Color(0xFF5B3FF0), night = Color(0xFFA090FF))
+    val goalCalm = androidx.glance.color.ColorProvider(day = Color(0xFF0A8FB8), night = Color(0xFF3CD7F0))
 }
 
 internal val WidgetCornerRadius: Dp = 28.dp
@@ -124,25 +131,73 @@ internal fun WidgetText(
     )
 }
 
-/** Icon + 12 sp label row. */
+/** Icon + 12 sp label row, with an optional trailing goal percentage (12 sp bold; accent once exceeded). */
 @Composable
-internal fun LabelRow(@DrawableRes icon: Int, iconTint: ColorProvider, label: String) {
-    Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+internal fun LabelRow(
+    @DrawableRes icon: Int,
+    iconTint: ColorProvider,
+    label: String,
+    trailing: String? = null,
+    trailingExceeded: Boolean = false,
+) {
+    Row(
+        modifier = if (trailing != null) GlanceModifier.fillMaxWidth() else GlanceModifier,
+        verticalAlignment = Alignment.Vertical.CenterVertically,
+    ) {
         WidgetIcon(icon, iconTint, 16.dp)
         Spacer(GlanceModifier.width(6.dp))
         WidgetText(label, 12.sp, WidgetColors.inkSecondary, medium = true)
+        if (trailing != null) {
+            Spacer(GlanceModifier.defaultWeight())
+            WidgetText(
+                text = trailing,
+                size = 12.sp,
+                color = if (trailingExceeded) WidgetColors.accent else WidgetColors.ink,
+                bold = true,
+            )
+        }
     }
 }
 
+/** Thin goal bar drawn at the last synced fraction; full and calm once the goal is passed. */
+@Composable
+internal fun GoalBar(progress: GoalProgress, height: Dp) {
+    LinearProgressIndicator(
+        progress = progress.fraction.coerceIn(0f, 1f),
+        modifier = GlanceModifier.fillMaxWidth().height(height),
+        color = if (progress.isExceeded) WidgetColors.goalCalm else WidgetColors.goalFill,
+        backgroundColor = WidgetColors.divider,
+    )
+}
+
 /**
- * Today column (design 13.2): screen time, hairline divider, unlocks; items are spread over the full height.
+ * Today column (design 13.2 / 27): screen time, divider, unlocks; items are spread over the full height.
+ * With no active goal this is exactly the v1.0 layout. With goals: [perGoal] = false (small widget) shows only the
+ * goal with the highest fraction on the first row and as the divider bar; [perGoal] = true (medium widget) shows
+ * each goal next to its own metric, with a 4 dp unlock bar under the unlock count.
  * [modifier] must provide a bounded size (fillMaxSize or weight + fillMaxHeight).
  */
 @Composable
-internal fun TodayColumn(context: Context, snapshot: WidgetSnapshot, modifier: GlanceModifier) {
+internal fun TodayColumn(
+    context: Context,
+    snapshot: WidgetSnapshot,
+    modifier: GlanceModifier,
+    perGoal: Boolean = false,
+) {
     val longScreenTime = snapshot.screenTimeMs >= TEN_HOURS_MS
+    val screenGoal = snapshot.goalProgress.firstOrNull { it.kind == GoalKind.SCREEN_TIME }
+    val unlockGoal = snapshot.goalProgress.firstOrNull { it.kind == GoalKind.UNLOCKS }
+    // Small widget: the single most advanced goal (ties prefer screen time, which comes first in the list).
+    val headline = if (perGoal) screenGoal else snapshot.goalProgress.maxByOrNull { it.fraction }
+    val unlockRowGoal = if (perGoal) unlockGoal else null
     Column(modifier = modifier) {
-        LabelRow(R.drawable.ic_widget_smartphone, WidgetColors.accent, context.getString(R.string.widget_screen_time))
+        LabelRow(
+            icon = R.drawable.ic_widget_smartphone,
+            iconTint = WidgetColors.accent,
+            label = context.getString(R.string.widget_screen_time),
+            trailing = headline?.let { WidgetFormat.percent(it) },
+            trailingExceeded = headline?.isExceeded == true,
+        )
         WidgetText(
             text = WidgetFormat.duration(context, snapshot.screenTimeMs),
             size = if (longScreenTime) 20.sp else 24.sp,
@@ -150,17 +205,31 @@ internal fun TodayColumn(context: Context, snapshot: WidgetSnapshot, modifier: G
             bold = true,
         )
         Spacer(GlanceModifier.defaultWeight())
-        Box(
-            modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetColors.divider),
-        ) {}
+        if (headline != null) {
+            GoalBar(headline, 6.dp)
+        } else {
+            Box(
+                modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetColors.divider),
+            ) {}
+        }
         Spacer(GlanceModifier.defaultWeight())
-        LabelRow(R.drawable.ic_widget_lock_open, WidgetColors.accent, context.getString(R.string.widget_unlocks))
+        LabelRow(
+            icon = R.drawable.ic_widget_lock_open,
+            iconTint = WidgetColors.accent,
+            label = context.getString(R.string.widget_unlocks),
+            trailing = unlockRowGoal?.let { WidgetFormat.percent(it) },
+            trailingExceeded = unlockRowGoal?.isExceeded == true,
+        )
         WidgetText(
             text = snapshot.unlockCount.toString(),
             size = 24.sp,
             color = WidgetColors.ink,
             bold = true,
         )
+        if (unlockRowGoal != null) {
+            Spacer(GlanceModifier.height(2.dp))
+            GoalBar(unlockRowGoal, 4.dp)
+        }
     }
 }
 
@@ -206,10 +275,27 @@ internal object WidgetFormat {
         return format.format(Date(sleep.startMs)) + " – " + format.format(Date(sleep.endMs))
     }
 
-    /** Spoken summary for the small widget (and the left half of the medium one). */
-    fun todaySummary(context: Context, snapshot: WidgetSnapshot): String =
-        context.getString(R.string.widget_screen_time) + " " + duration(context, snapshot.screenTimeMs) + ", " +
+    /** "42%" for a goal, "100%+" once it is passed. */
+    fun percent(progress: GoalProgress): String =
+        if (progress.isExceeded) "100%+" else "${(progress.fraction * 100f).toInt().coerceIn(0, 100)}%"
+
+    private fun goalSpoken(context: Context, progress: GoalProgress): String {
+        val label = context.getString(
+            if (progress.kind == GoalKind.SCREEN_TIME) R.string.widget_screen_time else R.string.widget_unlocks,
+        )
+        return context.getString(R.string.goals_a11y_progress, label, (progress.fraction * 100f).toInt())
+    }
+
+    /**
+     * Spoken summary for the small widget (and the left half of the medium one). Goals are appended only when active:
+     * the small widget names the one it shows, the medium widget ([allGoals]) names both.
+     */
+    fun todaySummary(context: Context, snapshot: WidgetSnapshot, allGoals: Boolean = false): String {
+        val base = context.getString(R.string.widget_screen_time) + " " + duration(context, snapshot.screenTimeMs) + ", " +
             context.getString(R.string.widget_unlocks) + " " + snapshot.unlockCount
+        val goals = if (allGoals) snapshot.goalProgress else listOfNotNull(snapshot.goalProgress.maxByOrNull { it.fraction })
+        return if (goals.isEmpty()) base else base + ". " + goals.joinToString(", ") { goalSpoken(context, it) }
+    }
 
     fun sleepSummary(context: Context, sleep: SleepWindow?): String =
         if (sleep == null) {
