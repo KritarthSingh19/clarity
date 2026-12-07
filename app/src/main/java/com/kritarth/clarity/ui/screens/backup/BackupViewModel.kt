@@ -17,6 +17,7 @@ import com.kritarth.clarity.domain.model.BackupFormat
 import com.kritarth.clarity.domain.model.BackupSummary
 import com.kritarth.clarity.domain.repository.AppGraph
 import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.components.ToastUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -122,20 +123,20 @@ class BackupViewModel(private val graph: AppGraph, private val features: Feature
         step.value = BackupStep.ExportWorking
         viewModelScope.launch {
             try {
-                val summary = withContext(Dispatchers.IO) {
-                    val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                    stream.use { features.backupRepository.export(it, password) }
+                recoverable {
+                    val summary = withContext(Dispatchers.IO) {
+                        val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                        stream.use { features.backupRepository.export(it, password) }
+                    }
+                    exportUri = null
+                    step.value = BackupStep.Idle
+                    showToast(R.string.backup_export_done, summary.dayCount)
+                }.onFailure { e ->
+                    Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
+                    exportUri = null
+                    step.value = BackupStep.Idle
+                    showToast(R.string.backup_export_failed)
                 }
-                exportUri = null
-                step.value = BackupStep.Idle
-                showToast(R.string.backup_export_done, summary.dayCount)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
-                exportUri = null
-                step.value = BackupStep.Idle
-                showToast(R.string.backup_export_failed)
             } finally {
                 password.fill('\u0000')
             }
@@ -154,21 +155,23 @@ class BackupViewModel(private val graph: AppGraph, private val features: Feature
         viewModelScope.launch {
             val copy = password.copyOf()
             try {
-                val summary = withContext(Dispatchers.IO) {
-                    val stream = resolver.openInputStream(uri) ?: throw IOException("No input stream")
-                    stream.use { features.backupRepository.inspect(it, copy) }
+                recoverable {
+                    val summary = withContext(Dispatchers.IO) {
+                        val stream = resolver.openInputStream(uri) ?: throw IOException("No input stream")
+                        stream.use { features.backupRepository.inspect(it, copy) }
+                    }
+                    heldPhrase?.fill('\u0000')
+                    heldPhrase = password
+                    step.value = BackupStep.RestoreConfirm(summary)
+                }.onFailure { e ->
+                    Log.e(TAG, "inspect failed: ${e.javaClass.simpleName}")
+                    password.fill('\u0000')
+                    error.value = messageFor(e)
+                    step.value = BackupStep.RestorePassword
                 }
-                heldPhrase?.fill('\u0000')
-                heldPhrase = password
-                step.value = BackupStep.RestoreConfirm(summary)
             } catch (e: CancellationException) {
                 password.fill('\u0000')
                 throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "inspect failed: ${e.javaClass.simpleName}")
-                password.fill('\u0000')
-                error.value = messageFor(e)
-                step.value = BackupStep.RestorePassword
             } finally {
                 copy.fill('\u0000')
             }
@@ -184,27 +187,23 @@ class BackupViewModel(private val graph: AppGraph, private val features: Feature
         viewModelScope.launch {
             val copy = held.copyOf()
             try {
-                val summary = withContext(Dispatchers.IO) {
-                    val stream = resolver.openInputStream(uri) ?: throw IOException("No input stream")
-                    stream.use { features.backupRepository.restore(it, copy) }
+                recoverable {
+                    val summary = withContext(Dispatchers.IO) {
+                        val stream = resolver.openInputStream(uri) ?: throw IOException("No input stream")
+                        stream.use { features.backupRepository.restore(it, copy) }
+                    }
+                    recoverable { graph.widgetRefresher.updateAll() }.onFailure { e ->
+                        Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
+                    }
+                    clearRestore()
+                    step.value = BackupStep.Idle
+                    showToast(R.string.backup_restore_done, summary.dayCount)
+                }.onFailure { e ->
+                    Log.e(TAG, "restore failed: ${e.javaClass.simpleName}")
+                    clearRestore()
+                    step.value = BackupStep.Idle
+                    showToast(R.string.backup_restore_failed)
                 }
-                try {
-                    graph.widgetRefresher.updateAll()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
-                }
-                clearRestore()
-                step.value = BackupStep.Idle
-                showToast(R.string.backup_restore_done, summary.dayCount)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "restore failed: ${e.javaClass.simpleName}")
-                clearRestore()
-                step.value = BackupStep.Idle
-                showToast(R.string.backup_restore_failed)
             } finally {
                 copy.fill('\u0000')
             }
@@ -244,7 +243,7 @@ class BackupViewModel(private val graph: AppGraph, private val features: Feature
     }
 
     @StringRes
-    private fun messageFor(e: Exception): Int = when ((e as? BackupException)?.error) {
+    private fun messageFor(e: Throwable): Int = when ((e as? BackupException)?.error) {
         BackupError.NOT_A_BACKUP -> R.string.backup_error_not_backup
         BackupError.UNSUPPORTED_VERSION -> R.string.backup_error_unsupported
         BackupError.WRONG_PASSWORD_OR_CORRUPT -> R.string.backup_error_wrong_password
