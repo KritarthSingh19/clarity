@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -121,13 +122,17 @@ fun SettingsScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        LazyColumn(
-            contentPadding = screenContentPadding(),
+        // A plain scrolling Column (not LazyColumn): the screen has a handful of rows, and every row must stay in
+        // the semantics tree so accessibility services and UI tests can find and scroll to off-screen rows.
+        Column(
             verticalArrangement = Arrangement.spacedBy(Dim.cardGap),
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(screenContentPadding()),
         ) {
-            item(key = "header", contentType = "header") {
+            run {
                 Text(
                     stringResource(R.string.settings_title),
                     style = ClarityType.headlineLarge,
@@ -137,11 +142,11 @@ fun SettingsScreen(
             }
 
             if (ui.loadFailed) {
-                item(key = "error", contentType = "error") {
+                run {
                     ErrorCard(onRetry = viewModel::retry, modifier = Modifier.contentWidth())
                 }
             } else {
-                item(key = "security", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Column(Modifier.fillMaxWidth()) {
                             val switchEnabled = lockAvailable || ui.lockEnabled
@@ -165,7 +170,7 @@ fun SettingsScreen(
                 }
 
                 ui.wellbeing?.let { wellbeing ->
-                    item(key = "wellbeing", contentType = "group") {
+                    run {
                         GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                             Column(Modifier.fillMaxWidth()) {
                                 val goalsOn = wellbeing.goals.isAnyActive
@@ -253,7 +258,7 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "data", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Column(Modifier.fillMaxWidth()) {
                             SettingRow(
@@ -328,7 +333,7 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "danger", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         SettingRow(
                             icon = CIcon.DeleteAll,
@@ -340,7 +345,7 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "privacy", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Row(
                             Modifier.fillMaxWidth().padding(Dim.cardPadding),
