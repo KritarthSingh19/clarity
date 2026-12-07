@@ -123,6 +123,26 @@ enum class CIcon(@DrawableRes val outlined: Int, @DrawableRes val filled: Int) {
     TrendUp(R.drawable.ic_trending_up, R.drawable.ic_trending_up),
     TrendDown(R.drawable.ic_trending_down, R.drawable.ic_trending_down),
     Chevron(R.drawable.ic_chevron_right, R.drawable.ic_chevron_right),
+    Apps(R.drawable.ic_apps, R.drawable.ic_apps),
+    Goals(R.drawable.ic_flag, R.drawable.ic_flag),
+    Notifications(R.drawable.ic_notifications, R.drawable.ic_notifications),
+    NotificationsOff(R.drawable.ic_notifications_off, R.drawable.ic_notifications_off),
+    Alarm(R.drawable.ic_alarm, R.drawable.ic_alarm),
+    AfterBedtime(R.drawable.ic_nightlight, R.drawable.ic_nightlight),
+    Consistency(R.drawable.ic_event_repeat, R.drawable.ic_event_repeat),
+    SleepDebt(R.drawable.ic_hourglass_bottom, R.drawable.ic_hourglass_bottom),
+    Insight(R.drawable.ic_lightbulb, R.drawable.ic_lightbulb),
+    Report(R.drawable.ic_summarize, R.drawable.ic_summarize),
+    Backup(R.drawable.ic_upload_file, R.drawable.ic_upload_file),
+    Restore(R.drawable.ic_settings_backup_restore, R.drawable.ic_settings_backup_restore),
+    Password(R.drawable.ic_password, R.drawable.ic_password),
+    Visible(R.drawable.ic_visibility, R.drawable.ic_visibility),
+    Hidden(R.drawable.ic_visibility_off, R.drawable.ic_visibility_off),
+    Back(R.drawable.ic_arrow_back, R.drawable.ic_arrow_back),
+    ChevronLeft(R.drawable.ic_chevron_left, R.drawable.ic_chevron_left),
+    Streak(R.drawable.ic_event_available, R.drawable.ic_event_available),
+    Minus(R.drawable.ic_remove, R.drawable.ic_remove),
+    Plus(R.drawable.ic_add, R.drawable.ic_add),
 }
 
 @Composable
@@ -351,6 +371,8 @@ fun SegmentedControl(
 fun GlassDialog(
     onDismissRequest: () -> Unit,
     dismissible: Boolean = true,
+    /** FLAG_SECURE on the dialog window: no screenshots, no recents thumbnail (used while a password is typed). */
+    secure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motion = LocalClarityMotion.current
@@ -359,6 +381,7 @@ fun GlassDialog(
         properties = DialogProperties(
             dismissOnBackPress = dismissible,
             dismissOnClickOutside = dismissible,
+            securePolicy = if (secure) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit,
             usePlatformDefaultWidth = false,
         ),
     ) {
@@ -600,6 +623,15 @@ class Formatters(private val context: Context) {
     }
 
     fun clock(epochMs: Long): String = timeFormat.format(Date(epochMs))
+
+    /** A wall-clock time (today's date in the default zone) in the system 12/24 h style. */
+    fun time(time: java.time.LocalTime): String = clock(
+        time.atDate(java.time.LocalDate.now()).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    )
+
+    /** A minute of the day (0..1439) as a wall-clock time. */
+    fun minuteOfDay(minute: Int): String =
+        time(java.time.LocalTime.of((minute / 60).coerceIn(0, 23), (minute % 60).coerceIn(0, 59)))
 
     fun unlocks(count: Int): String = context.resources.getQuantityString(R.plurals.unlocks_count, count, count)
 }

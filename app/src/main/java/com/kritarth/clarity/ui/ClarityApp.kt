@@ -36,8 +36,26 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.kritarth.clarity.appGraph
+import com.kritarth.clarity.domain.model.AppLinks
 import com.kritarth.clarity.domain.repository.AppGraph
+import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.featureGraph
+import com.kritarth.clarity.ui.screens.apps.AppDetailScreen
+import com.kritarth.clarity.ui.screens.apps.AppDetailViewModel
+import com.kritarth.clarity.ui.screens.apps.AppsScreen
+import com.kritarth.clarity.ui.screens.apps.AppsViewModel
+import com.kritarth.clarity.ui.screens.backup.BackupScreen
+import com.kritarth.clarity.ui.screens.backup.BackupViewModel
+import com.kritarth.clarity.ui.screens.goals.GoalsScreen
+import com.kritarth.clarity.ui.screens.goals.GoalsViewModel
+import com.kritarth.clarity.ui.screens.report.WeeklyReportScreen
+import com.kritarth.clarity.ui.screens.report.WeeklyReportViewModel
+import java.time.LocalDate
 import com.kritarth.clarity.ui.components.BackdropState
 import com.kritarth.clarity.ui.components.CIcon
 import com.kritarth.clarity.ui.components.ClarityBackdrop
@@ -76,6 +94,25 @@ private const val ROUTE_TRENDS = "trends"
 private const val ROUTE_SLEEP = "sleep"
 private const val ROUTE_SETTINGS = "settings"
 
+// v1.1 destinations (docs/ARCHITECTURE.md section 23).
+private const val ARG_EPOCH_DAY = "epochDay"
+private const val ARG_PACKAGE = "packageName"
+private const val ARG_WEEK_END = "weekEndEpochDay"
+private const val ROUTE_APPS = "apps/{$ARG_EPOCH_DAY}"
+private const val ROUTE_APP = "app/{$ARG_PACKAGE}/{$ARG_EPOCH_DAY}"
+private const val ROUTE_GOALS = "goals"
+private const val ROUTE_REPORT = "weekly_report/{$ARG_WEEK_END}"
+private const val ROUTE_BACKUP = "backup"
+
+/** Which bottom-bar tab a route belongs to (detail screens keep the tab they were opened from highlighted). */
+private fun tabIndexFor(route: String?): Int = when {
+    route == null -> 0
+    route == ROUTE_TRENDS -> 1
+    route == ROUTE_SLEEP -> 2
+    route == ROUTE_SETTINGS || route == ROUTE_GOALS || route == ROUTE_BACKUP -> 3
+    else -> 0
+}
+
 private val Tabs = listOf(
     TabSpec(ROUTE_TODAY, R.string.nav_today, CIcon.Today),
     TabSpec(ROUTE_TRENDS, R.string.nav_trends, CIcon.Trends),
@@ -90,8 +127,10 @@ private val Tabs = listOf(
 @Composable
 fun ClarityApp(rootViewModel: RootViewModel) {
     val ui by rootViewModel.state.collectAsStateWithLifecycle()
+    val pendingLink by rootViewModel.pendingLink.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val graph = remember(context) { context.appGraph }
+    val features = remember(context) { context.featureGraph }
     val density = LocalDensity.current
     val haptics = rememberHaptics()
     val noise = rememberNoiseTile()
@@ -110,7 +149,7 @@ fun ClarityApp(rootViewModel: RootViewModel) {
 
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val selectedIndex = Tabs.indexOfFirst { it.route == route }.coerceAtLeast(0)
+    val selectedIndex = tabIndexFor(route)
     val stage = ui.stage
 
     fun navigateTo(target: String) {
@@ -118,6 +157,24 @@ fun ClarityApp(rootViewModel: RootViewModel) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    // A notification or the tile asked for a screen. Applied only once the app is unlocked and the NavHost exists.
+    val navReady = backStack != null
+    LaunchedEffect(stage, pendingLink, navReady) {
+        val link = pendingLink
+        if (link != null && stage == Stage.Main && navReady) {
+            when (link.destination) {
+                AppLinks.DEST_GOALS -> navController.navigate(ROUTE_GOALS) { launchSingleTop = true }
+                AppLinks.DEST_WIND_DOWN -> navigateTo(ROUTE_SLEEP)
+                AppLinks.DEST_WEEKLY_REPORT -> {
+                    val weekEnd = link.weekEndEpochDay ?: readyReportWeekEnd().toEpochDay()
+                    navController.navigate("weekly_report/$weekEnd") { launchSingleTop = true }
+                }
+                else -> navigateTo(ROUTE_TODAY)
+            }
+            rootViewModel.consumeLink()
         }
     }
 
@@ -148,6 +205,7 @@ fun ClarityApp(rootViewModel: RootViewModel) {
                         Stage.Main -> MainContent(
                             root = ui,
                             graph = graph,
+                            features = features,
                             navController = navController,
                             shared = shared,
                             rootViewModel = rootViewModel,
@@ -175,10 +233,12 @@ fun ClarityApp(rootViewModel: RootViewModel) {
                     tabs = Tabs,
                     selectedIndex = selectedIndex,
                     onSelect = { index ->
-                        if (index != selectedIndex) {
+                        val target = Tabs[index].route
+                        if (route != target) {
                             haptics.tabSelect()
                             shared.finish()
-                            navigateTo(Tabs[index].route)
+                            // From a detail screen of this tab, a tap goes back to the tab's root.
+                            if (!navController.popBackStack(target, inclusive = false)) navigateTo(target)
                         }
                     },
                     contentLayer = backdrop.layer,
@@ -192,6 +252,7 @@ fun ClarityApp(rootViewModel: RootViewModel) {
 private fun MainContent(
     root: RootUi,
     graph: AppGraph,
+    features: FeatureGraph,
     navController: androidx.navigation.NavHostController,
     shared: SharedGlassState,
     rootViewModel: RootViewModel,
@@ -229,7 +290,7 @@ private fun MainContent(
         popExitTransition = { fadeOut(tween(exitMs, easing = ClarityEasing.EmphasizedAccelerate)) },
     ) {
         composable(ROUTE_TODAY) {
-            val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(graph))
+            val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(graph, features))
             TodayScreen(
                 viewModel = viewModel,
                 root = root,
@@ -237,20 +298,26 @@ private fun MainContent(
                 onOpenUsageSettings = onOpenUsageSettings,
                 onRetrySync = rootViewModel::retrySync,
                 onOpenSleep = onOpenSleep,
+                onOpenGoals = { navController.navigate(ROUTE_GOALS) { launchSingleTop = true } },
+                onOpenApps = { day -> navController.navigate("apps/$day") { launchSingleTop = true } },
+                onOpenApp = { pkg, day -> navController.navigate("app/${Uri.encode(pkg)}/$day") { launchSingleTop = true } },
+                onOpenReport = { weekEnd -> navController.navigate("weekly_report/$weekEnd") { launchSingleTop = true } },
                 modifier = Modifier.fillMaxSize(),
             )
         }
         composable(ROUTE_TRENDS) {
-            val viewModel: TrendsViewModel = viewModel(factory = TrendsViewModel.factory(graph))
+            val viewModel: TrendsViewModel = viewModel(factory = TrendsViewModel.factory(graph, features))
             TrendsScreen(
                 viewModel = viewModel,
                 root = root,
                 onOpenUsageSettings = onOpenUsageSettings,
+                onOpenApps = { day -> navController.navigate("apps/$day") { launchSingleTop = true } },
+                onOpenApp = { pkg, day -> navController.navigate("app/${Uri.encode(pkg)}/$day") { launchSingleTop = true } },
                 modifier = Modifier.fillMaxSize(),
             )
         }
         composable(ROUTE_SLEEP) {
-            val viewModel: SleepViewModel = viewModel(factory = SleepViewModel.factory(graph))
+            val viewModel: SleepViewModel = viewModel(factory = SleepViewModel.factory(graph, features))
             SleepScreen(
                 viewModel = viewModel,
                 root = root,
@@ -260,8 +327,81 @@ private fun MainContent(
             )
         }
         composable(ROUTE_SETTINGS) {
-            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(graph))
-            SettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(graph, features))
+            SettingsScreen(
+                viewModel = viewModel,
+                onOpenGoals = { navController.navigate(ROUTE_GOALS) { launchSingleTop = true } },
+                onOpenWindDown = onOpenSleep,
+                onOpenReport = {
+                    navController.navigate("weekly_report/${readyReportWeekEnd().toEpochDay()}") { launchSingleTop = true }
+                },
+                onOpenBackup = { navController.navigate(ROUTE_BACKUP) { launchSingleTop = true } },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        composable(
+            route = ROUTE_APPS,
+            arguments = listOf(navArgument(ARG_EPOCH_DAY) { type = NavType.LongType }),
+        ) { entry ->
+            val day = LocalDate.ofEpochDay(entry.arguments?.getLong(ARG_EPOCH_DAY) ?: LocalDate.now().toEpochDay())
+            val viewModel: AppsViewModel = viewModel(factory = AppsViewModel.factory(features, day))
+            AppsScreen(
+                viewModel = viewModel,
+                root = root,
+                shared = shared,
+                onBack = { navController.popBackStack() },
+                onOpenApp = { pkg, epochDay -> navController.navigate("app/${Uri.encode(pkg)}/$epochDay") { launchSingleTop = true } },
+                onOpenUsageSettings = onOpenUsageSettings,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        composable(
+            route = ROUTE_APP,
+            arguments = listOf(
+                navArgument(ARG_PACKAGE) { type = NavType.StringType },
+                navArgument(ARG_EPOCH_DAY) { type = NavType.LongType },
+            ),
+        ) { entry ->
+            val packageName = entry.arguments?.getString(ARG_PACKAGE).orEmpty()
+            val day = LocalDate.ofEpochDay(entry.arguments?.getLong(ARG_EPOCH_DAY) ?: LocalDate.now().toEpochDay())
+            val viewModel: AppDetailViewModel = viewModel(factory = AppDetailViewModel.factory(features, packageName, day))
+            AppDetailScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        composable(ROUTE_GOALS) {
+            val viewModel: GoalsViewModel = viewModel(factory = GoalsViewModel.factory(features))
+            GoalsScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        composable(
+            route = ROUTE_REPORT,
+            arguments = listOf(navArgument(ARG_WEEK_END) { type = NavType.LongType }),
+        ) { entry ->
+            val weekEnd = entry.arguments?.getLong(ARG_WEEK_END)?.let { LocalDate.ofEpochDay(it) }
+            val viewModel: WeeklyReportViewModel = viewModel(factory = WeeklyReportViewModel.factory(graph, features, weekEnd))
+            WeeklyReportScreen(
+                viewModel = viewModel,
+                root = root,
+                shared = shared,
+                onBack = { navController.popBackStack() },
+                onOpenUsageSettings = onOpenUsageSettings,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        composable(ROUTE_BACKUP) {
+            val viewModel: BackupViewModel = viewModel(factory = BackupViewModel.factory(graph, features))
+            BackupScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

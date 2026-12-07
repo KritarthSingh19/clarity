@@ -32,7 +32,12 @@ import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.model.TrendRange
 import com.kritarth.clarity.ui.RootUi
 import com.kritarth.clarity.ui.components.CIcon
+import com.kritarth.clarity.ui.components.DayChipUi
 import com.kritarth.clarity.ui.components.DayPoint
+import com.kritarth.clarity.ui.components.DayStrip
+import com.kritarth.clarity.ui.components.InsightsSection
+import com.kritarth.clarity.ui.components.LoadPhase
+import com.kritarth.clarity.ui.components.TopAppsCard
 import com.kritarth.clarity.ui.components.EmptyState
 import com.kritarth.clarity.ui.components.ErrorCard
 import com.kritarth.clarity.ui.components.Formatters
@@ -50,16 +55,29 @@ import com.kritarth.clarity.ui.theme.ClarityEasing
 import com.kritarth.clarity.ui.theme.ClarityType
 import com.kritarth.clarity.ui.theme.Dim
 import com.kritarth.clarity.ui.theme.LocalClarityColors
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun TrendsScreen(
     viewModel: TrendsViewModel,
     root: RootUi,
     onOpenUsageSettings: () -> Unit,
+    onOpenApps: (epochDay: Long) -> Unit,
+    onOpenApp: (packageName: String, epochDay: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val selectedRange by viewModel.range.collectAsStateWithLifecycle()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val insights by viewModel.insights.collectAsStateWithLifecycle()
+    val pickedDay by viewModel.selectedDay.collectAsStateWithLifecycle()
+    val shownDay = pickedDay ?: ui.endDate
+    val dayChips = remember(ui.days, ui.endDate) {
+        val last = ui.days.takeLast(7)
+        last.mapIndexed { i, p -> DayChipUi(ui.endDate.minusDays((last.size - 1 - i).toLong()), p.hasData) }
+    }
+    val appsDateLabel = remember(shownDay) { DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(shownDay) }
     val c = LocalClarityColors.current
     val haptics = LocalHaptics.current
     val formatters = rememberFormatters()
@@ -143,6 +161,34 @@ fun TrendsScreen(
                     )
                 }
             }
+            if (!isMonth && dayChips.isNotEmpty()) {
+                item(key = "day-strip", contentType = "strip") {
+                    DayStrip(
+                        days = dayChips,
+                        selected = shownDay,
+                        onSelect = {
+                            if (it != shownDay) {
+                                haptics.segment()
+                                viewModel.selectDay(it)
+                            }
+                        },
+                        modifier = Modifier.contentWidth(),
+                    )
+                }
+            }
+            item(key = "top-apps", contentType = "top-apps") {
+                TopAppsCard(
+                    list = apps,
+                    resolver = viewModel.resolver,
+                    formatters = formatters,
+                    dateLabel = appsDateLabel,
+                    maxRows = 3,
+                    onOpenApp = { onOpenApp(it, shownDay.toEpochDay()) },
+                    onSeeAll = { onOpenApps(shownDay.toEpochDay()) },
+                    onRetry = viewModel::retryApps,
+                    modifier = Modifier.contentWidth().alpha(dim),
+                )
+            }
             item(key = "screen-chart", contentType = "chart") {
                 ChartCard(
                     title = stringResource(R.string.trends_screen_time_chart),
@@ -161,6 +207,11 @@ fun TrendsScreen(
                     dim = dim,
                 ) {
                     UnlockLine(ui.days, isMonth, unlockSummary)
+                }
+            }
+            if (insights.phase == LoadPhase.Content && insights.report != null) {
+                item(key = "insights", contentType = "insights") {
+                    InsightsSection(insights, formatters, showNeedsData = true, modifier = Modifier.contentWidth().alpha(dim))
                 }
             }
         }

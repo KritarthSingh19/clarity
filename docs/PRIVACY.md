@@ -1,6 +1,6 @@
-# Privacy Policy – Clarity
+# Privacy Policy – Clarity v1.1
 
-Clarity is designed as a **private, offline-first** digital wellbeing tool. This document explains exactly what data we collect, where it lives, how it’s protected, and our strict no-network policy.
+Clarity is a **private, offline-first** digital wellbeing tool. This document explains exactly what data we collect, where it lives, how it’s protected, and our strict no-network policy for version 1.1.
 
 ---
 
@@ -47,6 +47,12 @@ By default:
 
 - Optional biometric or PIN-based lock protects access to sensitive screens (Settings, Sleep analysis).
 - Authentication uses Android’s secure credential storage; no passwords are logged or transmitted.
+
+### Backup Encryption (v1.1)
+
+- Exported backup files use Argon2id or PBKDF2-HMAC-SHA256 with a high iteration count + AES-256-GCM.
+- Random salt and nonce are generated per file; authenticated header includes format version.
+- Restore validates the password and file integrity before replacing local data.
 
 ### No Secrets Hardcoded
 

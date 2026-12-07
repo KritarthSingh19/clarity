@@ -8,10 +8,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.domain.model.DailyStats
+import com.kritarth.clarity.domain.model.Insight
 import com.kritarth.clarity.domain.model.SleepWindow
 import com.kritarth.clarity.domain.model.TrendRange
 import com.kritarth.clarity.domain.repository.AppGraph
+import com.kritarth.clarity.domain.repository.AppInfoResolver
+import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.ui.components.AppListUi
 import com.kritarth.clarity.ui.components.DayPoint
+import com.kritarth.clarity.ui.components.InsightsUi
+import com.kritarth.clarity.ui.components.LoadPhase
+import com.kritarth.clarity.ui.screens.apps.toAppList
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -49,14 +57,60 @@ data class TrendsUi(
     val hasData: Boolean,
     val highestScreenIndex: Int,
     val highestUnlockIndex: Int,
+    /** The date of the last entry of [days] (today). */
+    val endDate: LocalDate,
 )
 
 /** Trends: 7 or 30 days of screen time and unlocks, plus average sleep. Averages count only days with data. */
-class TrendsViewModel(private val graph: AppGraph) : ViewModel() {
+class TrendsViewModel(private val graph: AppGraph, private val features: FeatureGraph) : ViewModel() {
 
     private val _range = MutableStateFlow(TrendRange.WEEK)
     val range: StateFlow<TrendRange> = _range.asStateFlow()
     private val retryTrigger = MutableStateFlow(0)
+
+    val resolver: AppInfoResolver get() = features.appInfoResolver
+
+    private val _selectedDay = MutableStateFlow<LocalDate?>(null)
+
+    /** The day picked in the day strip; null means today. */
+    val selectedDay: StateFlow<LocalDate?> = _selectedDay.asStateFlow()
+    private val appsRetry = MutableStateFlow(0)
+
+    fun selectDay(day: LocalDate) {
+        _selectedDay.value = day
+    }
+
+    fun retryApps() {
+        appsRetry.update { it + 1 }
+    }
+
+    /** The top apps of the selected day (three rows on Trends). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val apps: StateFlow<AppListUi> = combine(dateTicker(), _selectedDay, appsRetry) { today, picked, _ -> picked ?: today }
+        .flatMapLatest { day -> features.appUsageRepository.observeDay(day).toAppList(day, features.appInfoResolver, TOP_APPS) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppListUi.loading(LocalDate.now()))
+
+    /** Insights over the last 30 days; a hint with progress is shown until there are 7 days of data. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val insights: StateFlow<InsightsUi> = dateTicker()
+        .flatMapLatest { today ->
+            features.insightsRepository.observeInsights(today).map { report ->
+                val packages = report.insights.filterIsInstance<Insight.FollowingApp>().map { it.packageName }
+                val labels = if (packages.isEmpty()) {
+                    emptyMap()
+                } else {
+                    features.appInfoResolver.resolve(packages).mapValues { it.value.label }
+                }
+                InsightsUi(LoadPhase.Content, report, labels)
+            }
+        }
+        .catch { e ->
+            Log.e(TAG, "insights flow failed: ${e.javaClass.simpleName}")
+            emit(InsightsUi(LoadPhase.Failed, null, emptyMap()))
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUi.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<TrendsUi> = combine(_range, dateTicker(), retryTrigger) { range, today, _ -> range to today }
@@ -119,6 +173,7 @@ class TrendsViewModel(private val graph: AppGraph) : ViewModel() {
             hasData = withData.isNotEmpty(),
             highestScreenIndex = points.indices.filter { points[it].hasData }.maxByOrNull { points[it].screenMs } ?: -1,
             highestUnlockIndex = points.indices.filter { points[it].hasData }.maxByOrNull { points[it].unlocks } ?: -1,
+            endDate = today,
         )
     }
 
@@ -132,6 +187,7 @@ class TrendsViewModel(private val graph: AppGraph) : ViewModel() {
         hasData = false,
         highestScreenIndex = -1,
         highestUnlockIndex = -1,
+        endDate = LocalDate.now(),
     )
 
     private fun dateTicker(): Flow<LocalDate> = flow {
@@ -145,9 +201,10 @@ class TrendsViewModel(private val graph: AppGraph) : ViewModel() {
 
     companion object {
         private const val TAG = "ClarityTrends"
+        private const val TOP_APPS = 3
 
-        fun factory(graph: AppGraph): ViewModelProvider.Factory = viewModelFactory {
-            initializer { TrendsViewModel(graph) }
+        fun factory(graph: AppGraph, features: FeatureGraph): ViewModelProvider.Factory = viewModelFactory {
+            initializer { TrendsViewModel(graph, features) }
         }
     }
 }

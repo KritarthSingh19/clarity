@@ -8,12 +8,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.R
+import com.kritarth.clarity.domain.model.BedtimeSettings
+import com.kritarth.clarity.domain.model.SleepInsights
 import com.kritarth.clarity.domain.model.SleepSource
 import com.kritarth.clarity.domain.model.SleepWindow
+import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.domain.repository.AppGraph
+import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
+import com.kritarth.clarity.ui.components.AfterBedtimeUi
+import com.kritarth.clarity.ui.components.LoadPhase
+import com.kritarth.clarity.ui.components.SleepInsightsUi
 import com.kritarth.clarity.ui.components.TimeSpan
 import com.kritarth.clarity.ui.components.ToastUi
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -64,11 +73,95 @@ data class SleepUi(
     val previous: List<NightRow>,
 )
 
+@Immutable
+data class WindDownUi(val settings: BedtimeSettings, val loaded: Boolean)
+
 /** Sleep screen: one selected night (default: the night that ended this morning), edit and reset. */
-class SleepViewModel(private val graph: AppGraph) : ViewModel() {
+class SleepViewModel(private val graph: AppGraph, private val features: FeatureGraph) : ViewModel() {
 
     private val selected = MutableStateFlow<LocalDate?>(null)
     private val retryTrigger = MutableStateFlow(0)
+    private val insightsRetry = MutableStateFlow(0)
+
+    private val wellbeing: StateFlow<WellbeingSettings?> = features.wellbeingSettings.settings
+        .map<WellbeingSettings, WellbeingSettings?> { it }
+        .catch { e ->
+            Log.e(TAG, "wellbeing settings failed: ${e.javaClass.simpleName}")
+            emit(null)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Bedtime wind-down settings for [WindDownSettingsCard]; `loaded` is false until DataStore answered. */
+    val windDown: StateFlow<WindDownUi> = wellbeing
+        .map { WindDownUi(it?.bedtime ?: BedtimeSettings(), loaded = it != null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WindDownUi(BedtimeSettings(), loaded = false))
+
+    /** "Phone after bedtime" for the selected night and the last seven nights. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val afterBedtime: StateFlow<AfterBedtimeUi> = combine(dateTicker(), selected, wellbeing) { today, pick, settings ->
+        Triple(today, pick ?: today, settings)
+    }
+        .flatMapLatest { (today, night, settings) ->
+            if (settings == null) {
+                flowOf(AfterBedtimeUi.Loading)
+            } else {
+                combine(
+                    features.windDownRepository.observeAfterBedtime(night),
+                    features.windDownRepository.observeAfterBedtimeRange(today.minusDays(6), today),
+                ) { picked, recent -> AfterBedtimeUi(LoadPhase.Content, settings.bedtime.enabled, picked, recent) }
+            }
+        }
+        .catch { e ->
+            Log.e(TAG, "after bedtime failed: ${e.javaClass.simpleName}")
+            emit(AfterBedtimeUi(LoadPhase.Content, false, null, emptyList()))
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AfterBedtimeUi.Loading)
+
+    /** Consistency, sleep debt and regularity (7 and 30 days ending today). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val insights: StateFlow<SleepInsightsUi> = combine(dateTicker(), insightsRetry) { today, _ -> today }
+        .flatMapLatest { today ->
+            combine(features.sleepInsightsRepository.observeInsights(today), wellbeing) { ins, settings ->
+                SleepInsightsUi(
+                    LoadPhase.Content,
+                    ins,
+                    settings?.sleepTargetMs ?: WellbeingSettings.DEFAULT_SLEEP_TARGET_MS,
+                    today,
+                )
+            }
+        }
+        .catch { e ->
+            Log.e(TAG, "sleep insights failed: ${e.javaClass.simpleName}")
+            emit(SleepInsightsUi(LoadPhase.Failed, SleepInsights.EMPTY, WellbeingSettings.DEFAULT_SLEEP_TARGET_MS, LocalDate.now()))
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SleepInsightsUi.loading(LocalDate.now()))
+
+    fun retryInsights() {
+        insightsRetry.update { it + 1 }
+    }
+
+    /** Writes the wind-down settings (enable, bedtime, reminder lead). */
+    fun setBedtime(settings: BedtimeSettings) {
+        viewModelScope.launch {
+            recoverable { features.wellbeingSettings.setBedtime(settings) }.onFailure { e ->
+                Log.e(TAG, "set bedtime failed: ${e.javaClass.simpleName}")
+                showToast(R.string.error_generic)
+            }
+        }
+    }
+
+    /** Writes the sleep target (the caller keeps it inside the allowed range and step). */
+    fun setSleepTarget(targetMs: Long) {
+        if (targetMs !in WellbeingSettings.MIN_SLEEP_TARGET_MS..WellbeingSettings.MAX_SLEEP_TARGET_MS) return
+        viewModelScope.launch {
+            recoverable { features.wellbeingSettings.setSleepTarget(targetMs) }.onFailure { e ->
+                Log.e(TAG, "set sleep target failed: ${e.javaClass.simpleName}")
+                showToast(R.string.error_generic)
+            }
+        }
+    }
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()
     private val _toast = MutableStateFlow<ToastUi?>(null)
@@ -100,14 +193,14 @@ class SleepViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             _saving.value = true
             try {
-                graph.sleepRepository.setUserSleep(night, startMs, endMs)
-                showToast(R.string.sleep_saved)
-                onSaved()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "save failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
+                recoverable {
+                    graph.sleepRepository.setUserSleep(night, startMs, endMs)
+                    showToast(R.string.sleep_saved)
+                    onSaved()
+                }.onFailure { e ->
+                    Log.e(TAG, "save failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
+                }
             } finally {
                 _saving.value = false
             }
@@ -119,25 +212,17 @@ class SleepViewModel(private val graph: AppGraph) : ViewModel() {
     fun reset() {
         val night = selected.value ?: LocalDate.now()
         viewModelScope.launch {
-            try {
-                graph.sleepRepository.clearUserSleep(night)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            val result = recoverable { graph.sleepRepository.clearUserSleep(night) }
+            result.onFailure { e ->
                 Log.e(TAG, "reset failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
-                return@launch
             }
-            refreshWidgets()
+            if (result.isSuccess) refreshWidgets()
         }
     }
 
     private suspend fun refreshWidgets() {
-        try {
-            graph.widgetRefresher.updateAll()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        recoverable { graph.widgetRefresher.updateAll() }.onFailure { e ->
             Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
         }
     }
@@ -245,8 +330,8 @@ class SleepViewModel(private val graph: AppGraph) : ViewModel() {
             return t.hour to t.minute
         }
 
-        fun factory(graph: AppGraph): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SleepViewModel(graph) }
+        fun factory(graph: AppGraph, features: FeatureGraph): ViewModelProvider.Factory = viewModelFactory {
+            initializer { SleepViewModel(graph, features) }
         }
     }
 }

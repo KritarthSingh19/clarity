@@ -3,6 +3,7 @@ package com.kritarth.clarity.widget
 import android.content.Context
 import com.kritarth.clarity.appGraph
 import com.kritarth.clarity.domain.model.WidgetSnapshot
+import com.kritarth.clarity.featureGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -34,6 +35,8 @@ internal object WidgetSnapshotLoader {
         }
         val stats = graph.usageRepository.observeDay(today).first()
         val sleep = graph.sleepRepository.observeSleep(today).first()
+        // Active goals only (empty while both are off, which keeps the v1.0 layout).
+        val goals = context.featureGraph.goalsRepository.observeProgress(today).first().progress
         WidgetSnapshot(
             date = today,
             screenTimeMs = stats.screenTimeMs,
@@ -41,6 +44,7 @@ internal object WidgetSnapshotLoader {
             lastNightSleep = sleep,
             updatedAtMs = System.currentTimeMillis(),
             hasUsageAccess = true,
+            goalProgress = goals,
         )
     }
 }
