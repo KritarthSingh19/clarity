@@ -45,8 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kritarth.clarity.R
 import com.kritarth.clarity.ui.RootUi
+import com.kritarth.clarity.ui.components.AfterBedtimeCard
 import com.kritarth.clarity.ui.components.CIcon
 import com.kritarth.clarity.ui.components.ClarityIcon
+import com.kritarth.clarity.ui.components.SleepInsightsSection
+import com.kritarth.clarity.ui.components.rememberNotificationAccess
 import com.kritarth.clarity.ui.components.EmptyState
 import com.kritarth.clarity.ui.components.ErrorCard
 import com.kritarth.clarity.ui.components.GlassBanner
@@ -83,6 +86,10 @@ fun SleepScreen(
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
+    val windDown by viewModel.windDown.collectAsStateWithLifecycle()
+    val afterBedtime by viewModel.afterBedtime.collectAsStateWithLifecycle()
+    val insights by viewModel.insights.collectAsStateWithLifecycle()
+    val notificationAccess = rememberNotificationAccess()
     val c = LocalClarityColors.current
     val formatters = rememberFormatters()
     val dateFormat = remember { DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()) }
@@ -215,6 +222,37 @@ fun SleepScreen(
                         )
                     }
                 }
+            }
+
+            item(key = "after-bedtime", contentType = "after-bedtime") {
+                AfterBedtimeCard(
+                    ui = afterBedtime,
+                    formatters = formatters,
+                    dateFormat = dateFormat,
+                    onTurnOn = { viewModel.setBedtime(windDown.settings.copy(enabled = true)); notificationAccess.requestInContext() },
+                    modifier = Modifier.contentWidth().alpha(dim),
+                )
+            }
+
+            item(key = "wind-down", contentType = "wind-down") {
+                WindDownSettingsCard(
+                    settings = windDown.settings,
+                    loaded = windDown.loaded,
+                    access = notificationAccess,
+                    formatters = formatters,
+                    onChange = viewModel::setBedtime,
+                    modifier = Modifier.contentWidth(),
+                )
+            }
+
+            item(key = "sleep-insights", contentType = "sleep-insights") {
+                SleepInsightsSection(
+                    ui = insights,
+                    formatters = formatters,
+                    onTargetChange = viewModel::setSleepTarget,
+                    onRetry = viewModel::retryInsights,
+                    modifier = Modifier.contentWidth().alpha(dim),
+                )
             }
 
             if (ui.previous.isNotEmpty()) {
