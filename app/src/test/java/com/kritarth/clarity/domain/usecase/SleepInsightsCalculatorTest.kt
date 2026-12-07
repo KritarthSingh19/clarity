@@ -33,8 +33,9 @@ class SleepInsightsCalculatorTest {
         source: SleepSource = SleepSource.ESTIMATED,
     ): SleepWindow {
         val wake = at(UTC, 2025, 1, day, wakeH, wakeM)
-        val bedDay = if (bedH >= 12) day - 1 else day
-        val bed = at(UTC, 2025, 1, bedDay, bedH, bedM)
+        // Bedtime before noon is on the wake day; otherwise on the previous calendar day (day 1 -> Dec 31).
+        val bedDate = if (bedH >= 12) night(day).minusDays(1) else night(day)
+        val bed = at(UTC, bedDate.year, bedDate.monthValue, bedDate.dayOfMonth, bedH, bedM)
         return SleepWindow(night(day), bed, wake, source)
     }
 
