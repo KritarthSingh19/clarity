@@ -29,7 +29,7 @@ jobs:
         with:
           packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build, unit tests and lint
         run: ./gradlew --console=plain assembleDebug testDebugUnitTest lintDebug
