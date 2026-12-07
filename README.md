@@ -89,7 +89,7 @@ The app uses no dependency-injection framework, no Room, no chart library and no
 
 ## How it was built
 
-Clarity was developed with a local multi-agent workflow on top of Claude Code. Specialised agents for architecture, database, core logic, UI, testing, security, documentation and debugging worked in separate git worktrees. Automated quality gates had to pass before a change was merged, and every release was approved by hand. That is why most commits are authored by "FAE Agents".
+Clarity was developed with a local multi-agent workflow on top of Claude Code. Specialised agents for architecture, database, core logic, UI, testing, security, documentation and debugging worked in separate git worktrees. Automated quality gates had to pass before a change was merged, and every release was approved by hand.
 
 ## Contributing
 
