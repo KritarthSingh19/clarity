@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an idea for Clarity
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Clarity to do?
+  - type: markdown
+    attributes:
+      value: "Clarity stays fully on-device with no network access, so ideas that need a server or an account are out of scope."
