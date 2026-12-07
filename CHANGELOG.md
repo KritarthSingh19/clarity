@@ -4,6 +4,12 @@ All notable changes to Clarity are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+
+### Changed
+- kotlinx-coroutines 1.10.2 -> 1.11.0.
+- SQLCipher (net.zetetic:sqlcipher-android) 4.10.0 -> 4.21.0. Databases written by 1.1.0 open unchanged; this was verified on a phone by upgrading a 1.1.0 install that already had data.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
@@ -33,5 +39,6 @@ All notable changes to Clarity are recorded here. The format follows [Keep a Cha
 - Data retention setting, CSV export and delete all data.
 - Encrypted local database (SQLCipher, with the key wrapped by the Android Keystore).
 
+[1.1.1]: https://github.com/KritarthSingh19/clarity/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KritarthSingh19/clarity/releases/tag/v1.1.0
 [1.0.0]: https://github.com/KritarthSingh19/clarity/releases/tag/v1.0.0
