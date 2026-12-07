@@ -10,9 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.model.GoalSettings
 import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.components.LoadPhase
 import com.kritarth.clarity.ui.components.ToastUi
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,12 +75,10 @@ class GoalsViewModel(private val features: FeatureGraph) : ViewModel() {
         pendingScreen.value = mine
         viewModelScope.launch {
             try {
-                features.wellbeingSettings.setScreenTimeLimit(limitMs)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "set screen limit failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
+                recoverable { features.wellbeingSettings.setScreenTimeLimit(limitMs) }.onFailure { e ->
+                    Log.e(TAG, "set screen limit failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
+                }
             } finally {
                 if (pendingScreen.value === mine) pendingScreen.value = null
             }
@@ -94,12 +92,10 @@ class GoalsViewModel(private val features: FeatureGraph) : ViewModel() {
         pendingUnlocks.value = mine
         viewModelScope.launch {
             try {
-                features.wellbeingSettings.setUnlockLimit(limit)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "set unlock limit failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
+                recoverable { features.wellbeingSettings.setUnlockLimit(limit) }.onFailure { e ->
+                    Log.e(TAG, "set unlock limit failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
+                }
             } finally {
                 if (pendingUnlocks.value === mine) pendingUnlocks.value = null
             }

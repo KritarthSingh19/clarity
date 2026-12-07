@@ -12,7 +12,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.domain.model.AppLinks
 import com.kritarth.clarity.domain.model.SyncResult
 import com.kritarth.clarity.domain.repository.AppGraph
-import kotlinx.coroutines.CancellationException
+import com.kritarth.clarity.recoverable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,16 +166,16 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         backfillJob = viewModelScope.launch {
             _state.update { it.copy(backfilling = true, syncFailed = false) }
             try {
-                when (graph.usageRepository.backfill()) {
-                    is SyncResult.Updated -> backfilledOnce = true
-                    SyncResult.PermissionMissing -> _state.update { it.copy(hasUsageAccess = false) }
+                recoverable {
+                    when (graph.usageRepository.backfill()) {
+                        is SyncResult.Updated -> backfilledOnce = true
+                        SyncResult.PermissionMissing -> _state.update { it.copy(hasUsageAccess = false) }
+                    }
+                    graph.widgetRefresher.updateAll()
+                }.onFailure { e ->
+                    Log.e(TAG, "backfill failed: ${e.javaClass.simpleName}")
+                    _state.update { it.copy(syncFailed = true) }
                 }
-                graph.widgetRefresher.updateAll()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "backfill failed: ${e.javaClass.simpleName}")
-                _state.update { it.copy(syncFailed = true) }
             } finally {
                 _state.update { it.copy(backfilling = false) }
             }
@@ -183,11 +183,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private suspend fun guarded(what: String, block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        recoverable { block() }.onFailure { e ->
             Log.e(TAG, "$what failed: ${e.javaClass.simpleName}")
             _state.update { it.copy(startFailed = true) }
         }

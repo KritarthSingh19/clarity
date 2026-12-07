@@ -81,12 +81,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.repository.AppInfoResolver
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.theme.ClarityEasing
 import com.kritarth.clarity.ui.theme.ClarityType
 import com.kritarth.clarity.ui.theme.Dim
 import com.kritarth.clarity.ui.theme.LocalClarityColors
 import com.kritarth.clarity.ui.theme.LocalClarityMotion
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,14 +123,9 @@ fun AppIcon(
         value = if (!installed) {
             null
         } else {
-            try {
-                resolver.loadIcon(packageName, sizePx)?.asImageBitmap()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "icon load failed: ${e.javaClass.simpleName}")
-                null
-            }
+            recoverable { resolver.loadIcon(packageName, sizePx)?.asImageBitmap() }
+                .onFailure { e -> Log.e(TAG, "icon load failed: ${e.javaClass.simpleName}") }
+                .getOrNull()
         }
     }
     val reveal = remember(packageName) { Animatable(0f) }

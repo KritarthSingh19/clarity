@@ -8,6 +8,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.kritarth.clarity.appGraph
 import com.kritarth.clarity.featureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.tile.ClarityTileService
 import java.time.LocalDate
 
@@ -26,14 +27,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val graph = applicationContext.appGraph
         val features = applicationContext.featureGraph
-        var failure: Exception? = null
+        var failure: Throwable? = null
 
         suspend fun step(block: suspend () -> Unit) {
-            try {
-                block()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            recoverable { block() }.onFailure { e ->
                 if (failure == null) failure = e
             }
         }
