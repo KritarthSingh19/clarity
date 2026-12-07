@@ -45,13 +45,16 @@ class DatabasePassphraseProvider(
         SecureRandom().nextBytes(fresh)
         val wrapped = keyManager.encrypt(fresh)
         val output = store.startWrite()
+        var stored = false
         try {
             output.write(wrapped)
             store.finishWrite(output)
-        } catch (e: Throwable) {
-            store.failWrite(output)
-            fresh.fill(0)
-            throw e
+            stored = true
+        } finally {
+            if (!stored) {
+                store.failWrite(output)
+                fresh.fill(0)
+            }
         }
         return fresh
     }

@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.kritarth.clarity.domain.model.NotificationKind
 import com.kritarth.clarity.domain.model.WeeklyReport
 import com.kritarth.clarity.featureGraph
+import com.kritarth.clarity.recoverable
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
@@ -20,13 +21,10 @@ class NudgeSetupWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     override suspend fun doWork(): Result {
         val graph = applicationContext.featureGraph
-        try {
-            graph.nudgeScheduler.apply(graph.wellbeingSettings.settings.first())
-            return Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Nudge setup failed: ${e.javaClass.name}: ${e.message}")
-            throw e
-        }
+        recoverable { graph.nudgeScheduler.apply(graph.wellbeingSettings.settings.first()) }
+            .onFailure { e -> Log.e(TAG, "Nudge setup failed: ${e.javaClass.name}: ${e.message}") }
+            .getOrThrow()
+        return Result.success()
     }
 
     private companion object {
@@ -48,20 +46,20 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
         if (!settings.bedtime.enabled) return Result.success() // turned off meanwhile: do not re-schedule
         val bedtime = settings.bedtime
         try {
-            val now = System.currentTimeMillis()
-            val scheduledAt = inputData.getLong(NudgeWorkScheduler.KEY_SCHEDULED_AT_MS, UNKNOWN)
-            val stillRelevant = scheduledAt == UNKNOWN || now - scheduledAt <= bedtime.reminderLeadMinutes * MINUTE_MS
-            if (stillRelevant && graph.notifier.canPost()) {
-                val day = Instant.ofEpochMilli(if (scheduledAt == UNKNOWN) now else scheduledAt)
-                    .atZone(ZoneId.systemDefault()).toLocalDate()
-                if (graph.notificationLedger.tryClaim(NotificationKind.BEDTIME_REMINDER, day)) {
-                    graph.notifier.postBedtimeReminder(bedtime.bedtime)
+            recoverable {
+                val now = System.currentTimeMillis()
+                val scheduledAt = inputData.getLong(NudgeWorkScheduler.KEY_SCHEDULED_AT_MS, UNKNOWN)
+                val stillRelevant = scheduledAt == UNKNOWN || now - scheduledAt <= bedtime.reminderLeadMinutes * MINUTE_MS
+                if (stillRelevant && graph.notifier.canPost()) {
+                    val day = Instant.ofEpochMilli(if (scheduledAt == UNKNOWN) now else scheduledAt)
+                        .atZone(ZoneId.systemDefault()).toLocalDate()
+                    if (graph.notificationLedger.tryClaim(NotificationKind.BEDTIME_REMINDER, day)) {
+                        graph.notifier.postBedtimeReminder(bedtime.bedtime)
+                    }
                 }
-            }
+            }.onFailure { e -> Log.e(TAG, "Bedtime reminder failed: ${e.javaClass.name}: ${e.message}") }
+                .getOrThrow()
             return Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Bedtime reminder failed: ${e.javaClass.name}: ${e.message}")
-            throw e
         } finally {
             NudgeWorkScheduler(applicationContext).scheduleBedtimeReminder(bedtime)
         }
@@ -87,21 +85,21 @@ class WeeklyReportWorker(context: Context, params: WorkerParameters) : Coroutine
         val settings = graph.wellbeingSettings.settings.first()
         if (!settings.weeklyReportNotificationEnabled) return Result.success() // turned off: do not re-schedule
         try {
-            val now = System.currentTimeMillis()
-            val scheduledAt = inputData.getLong(NudgeWorkScheduler.KEY_SCHEDULED_AT_MS, UNKNOWN)
-            val onTime = scheduledAt == UNKNOWN || now - scheduledAt <= MAX_LATE_MS
-            if (onTime && graph.notifier.canPost()) {
-                val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
-                val weekEnd = WeeklyReport.latestWeekEnd(today)
-                val report = graph.weeklyReportRepository.observeReport(weekEnd).first()
-                if (report != null && graph.notificationLedger.tryClaim(NotificationKind.WEEKLY_REPORT, weekEnd)) {
-                    graph.notifier.postWeeklyReport(weekEnd, report.totals.averageScreenMs)
+            recoverable {
+                val now = System.currentTimeMillis()
+                val scheduledAt = inputData.getLong(NudgeWorkScheduler.KEY_SCHEDULED_AT_MS, UNKNOWN)
+                val onTime = scheduledAt == UNKNOWN || now - scheduledAt <= MAX_LATE_MS
+                if (onTime && graph.notifier.canPost()) {
+                    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val weekEnd = WeeklyReport.latestWeekEnd(today)
+                    val report = graph.weeklyReportRepository.observeReport(weekEnd).first()
+                    if (report != null && graph.notificationLedger.tryClaim(NotificationKind.WEEKLY_REPORT, weekEnd)) {
+                        graph.notifier.postWeeklyReport(weekEnd, report.totals.averageScreenMs)
+                    }
                 }
-            }
+            }.onFailure { e -> Log.e(TAG, "Weekly report failed: ${e.javaClass.name}: ${e.message}") }
+                .getOrThrow()
             return Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Weekly report failed: ${e.javaClass.name}: ${e.message}")
-            throw e
         } finally {
             NudgeWorkScheduler(applicationContext).scheduleWeeklyReport()
         }
