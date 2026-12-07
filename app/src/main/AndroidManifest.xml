@@ -11,6 +11,13 @@
     <!-- Calm goal, bedtime and weekly-report notifications. Runtime-requested (API 33+) and optional. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
+      WorkManager's own manifest declares ACCESS_NETWORK_STATE (for network constraints). Clarity never uses a network
+      constraint and promises no network access at all, so the merged manifest drops it.
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+    <!--
       Deliberately absent: INTERNET, ACCESS_NETWORK_STATE and every other network permission,
       QUERY_ALL_PACKAGES, SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED (WorkManager
       re-schedules itself after a reboot), storage permissions (backup and CSV use the system file picker).
