@@ -12,9 +12,10 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.test.rule.GrantPermissionRule
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 
 /** How long async data (usage backfill, database reads) may take before a test fails. */
@@ -25,8 +26,18 @@ typealias ClarityRule = AndroidComposeTestRule<ActivityScenarioRule<MainActivity
 /** Grants the notification permission first so no system dialog steals focus from the toggles under test. */
 fun clarityRuleChain(compose: ClarityRule): TestRule =
     RuleChain
-        .outerRule(GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS))
+        .outerRule(grantRule(Manifest.permission.POST_NOTIFICATIONS))
         .around(compose)
+
+private fun grantRule(permission: String): TestRule = TestRule { base, _ ->
+    object : Statement() {
+        override fun evaluate() {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, permission)
+            base.evaluate()
+        }
+    }
+}
 
 fun newClarityRule(): ClarityRule = createAndroidComposeRule<MainActivity>()
 
