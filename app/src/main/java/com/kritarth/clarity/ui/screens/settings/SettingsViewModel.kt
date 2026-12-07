@@ -11,7 +11,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.model.AppSettings
+import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.domain.repository.AppGraph
+import com.kritarth.clarity.domain.repository.FeatureGraph
 import com.kritarth.clarity.ui.components.ToastUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,10 +42,12 @@ data class SettingsUi(
     val exporting: Boolean,
     val deleting: Boolean,
     val loadFailed: Boolean,
+    /** v1.1 preferences (goals, bedtime, sleep target, weekly report); null until loaded or if they failed to load. */
+    val wellbeing: WellbeingSettings? = null,
 )
 
-/** Settings: app lock, retention, CSV export (Storage Access Framework) and delete-all. */
-class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
+/** Settings: app lock, retention, CSV export (Storage Access Framework), delete-all and the v1.1 wellbeing rows. */
+class SettingsViewModel(private val graph: AppGraph, private val features: FeatureGraph) : ViewModel() {
 
     private val exporting = MutableStateFlow(false)
     private val deleting = MutableStateFlow(false)
@@ -67,17 +71,26 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             ),
         )
 
+    private fun wellbeingFlow(): Flow<WellbeingSettings?> = features.wellbeingSettings.settings
+        .map<WellbeingSettings, WellbeingSettings?> { it }
+        .catch { e ->
+            Log.e(TAG, "wellbeing settings failed: ${e.javaClass.simpleName}")
+            emit(null)
+        }
+
     private fun settingsFlow(): Flow<SettingsUi> = combine(
         graph.settingsRepository.settings,
         exporting,
         deleting,
-    ) { settings, isExporting, isDeleting ->
+        wellbeingFlow(),
+    ) { settings, isExporting, isDeleting, wellbeing ->
         SettingsUi(
             lockEnabled = settings.appLockEnabled,
             retentionDays = settings.retentionDays,
             exporting = isExporting,
             deleting = isDeleting,
             loadFailed = false,
+            wellbeing = wellbeing,
         )
     }.catch { e ->
         Log.e(TAG, "settings flow failed: ${e.javaClass.simpleName}")
@@ -102,6 +115,17 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun setRetentionDays(days: Int) {
         launchReporting("set retention") { graph.settingsRepository.setRetentionDays(days) }
+    }
+
+    /** Sunday-evening weekly report notification on or off (the report screen itself is always available). */
+    fun setWeeklyReportNotification(enabled: Boolean) {
+        launchReporting("set weekly report") { features.wellbeingSettings.setWeeklyReportNotificationEnabled(enabled) }
+    }
+
+    /** Sleep target per night; ignored outside the allowed range. */
+    fun setSleepTarget(targetMs: Long) {
+        if (targetMs !in WellbeingSettings.MIN_SLEEP_TARGET_MS..WellbeingSettings.MAX_SLEEP_TARGET_MS) return
+        launchReporting("set sleep target") { features.wellbeingSettings.setSleepTarget(targetMs) }
     }
 
     fun suggestedFileName(): String = "clarity-export-${LocalDate.now()}.csv"
@@ -181,8 +205,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         private const val TAG = "ClaritySettings"
         private const val TOAST_MS = 2_500L
 
-        fun factory(graph: AppGraph): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(graph) }
+        fun factory(graph: AppGraph, features: FeatureGraph): ViewModelProvider.Factory = viewModelFactory {
+            initializer { SettingsViewModel(graph, features) }
         }
     }
 }

@@ -101,6 +101,8 @@ fun HeroRing(
     subtitle: String,
     description: String,
     modifier: Modifier = Modifier,
+    /** Where the screen-time goal falls on the ring (0..2, 1 = a full lap); null when no goal is set. Decorative. */
+    goalTick: Float? = null,
 ) {
     val c = LocalClarityColors.current
     val motion = LocalClarityMotion.current
@@ -123,6 +125,10 @@ fun HeroRing(
                 val track = c.ink.copy(alpha = 0.14f)
                 val ringBrush = Brush.sweepGradient(listOf(c.ringStart, c.ringEnd), center)
                 val overlapBrush = Brush.sweepGradient(listOf(c.ringOverlapStart, c.ringOverlapEnd), center)
+                val tickRadius = (size.width - stroke) / 2f
+                val tickOverhang = stroke / 2f + 2.dp.toPx()
+                val tickWidth = 4.dp.toPx()
+                val tickAngle = goalTick?.let { (it.coerceIn(0f, 2f) % 1f).let { f -> if (f == 0f) 1f else f } * 360f }
                 onDrawBehind {
                     drawArc(track, 0f, 360f, false, topLeft, arcSize, style = style)
                     val v = sweep.value
@@ -132,6 +138,16 @@ fun HeroRing(
                         }
                         if (v > 1.002f) {
                             drawArc(overlapBrush, 0f, (min(v, 2f) - 1f) * 360f, false, topLeft, arcSize, style = style)
+                        }
+                        if (tickAngle != null) {
+                            rotate(tickAngle, center) {
+                                drawLine(
+                                    c.ink.copy(alpha = 0.85f),
+                                    Offset(center.x + tickRadius - tickOverhang, center.y),
+                                    Offset(center.x + tickRadius + tickOverhang, center.y),
+                                    tickWidth,
+                                )
+                            }
                         }
                     }
                 }

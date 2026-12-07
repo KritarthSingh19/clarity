@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings used by the v1.1 screens (task 232). Plain sentences, no exclamation marks, every number a placeholder. -->
+
+    <!-- Notifications status -->
+    <string name="notifications_on">Notifications are on</string>
+    <string name="notifications_off_inline">Reminders are off</string>
+
+    <!-- Today -->
+    <string name="a11y_ring_goal">Screen time goal %1$s</string>
+    <string name="report_entry_title">Your week is ready</string>
+    <string name="report_entry_subtitle">%1$s · avg %2$s a day</string>
+
+    <!-- Insights -->
+    <string name="insights_show_details">Show details</string>
+    <string name="insights_hide_details">Hide details</string>
+    <string name="insight_other_hours">All other hours</string>
+    <string name="insight_other_apps">All other apps</string>
+    <string name="insight_weekdays">Weekdays</string>
+    <string name="insight_weekends">Weekends</string>
+
+    <!-- Apps -->
+    <string name="apps_totals_summary">%1$d apps · %2$d unlocks attributed</string>
+    <string name="apps_empty_day">No app activity for this day</string>
+    <string name="apps_more_row">and %1$d more under 1 minute</string>
+    <string name="app_detail_uninstalled">This app is no longer installed</string>
+    <string name="app_detail_empty">No use of this app in the last 7 days</string>
+    <string name="app_detail_average_label">Average a day</string>
+    <string name="app_detail_first_label">Opened after unlock</string>
+
+    <!-- Goals -->
+    <string name="goals_decrease_screen_time">Decrease screen time goal, now %1$s</string>
+    <string name="goals_increase_screen_time">Increase screen time goal, now %1$s</string>
+    <string name="goals_decrease_unlocks">Decrease unlock goal, now %1$d</string>
+    <string name="goals_increase_unlocks">Increase unlock goal, now %1$d</string>
+    <string name="goals_reminders_title">Reminders</string>
+
+    <!-- Sleep -->
+    <string name="wind_down_after_empty">No nights to show yet</string>
+    <string name="wind_down_turn_on">Turn on wind-down</string>
+    <string name="wind_down_none_short">none</string>
+    <string name="sleep_debt_none">None</string>
+    <string name="sleep_target_decrease">Decrease sleep target, now %1$s</string>
+    <string name="sleep_target_increase">Increase sleep target, now %1$s</string>
+    <string name="sleep_insights_empty">Sleep insights appear after a few nights of sleep data.</string>
+    <string name="sleep_regularity_legend_corrected">Ring: corrected by you</string>
+
+    <!-- Weekly report -->
+    <string name="report_footer">Days without data are not counted.</string>
+    <string name="report_hero_summary">Average %1$s a day, total %2$s over %3$d days with data.</string>
+    <string name="report_total_line">Total %1$s over %2$d days</string>
+    <string name="report_partial">Based on %1$d of 7 days</string>
+    <string name="report_streak_zero">Starts again tomorrow</string>
+
+    <!-- Backup -->
+    <string name="backup_export_desc">All history: days, sessions, sleep and app usage.</string>
+    <string name="backup_restore_desc">Replaces the history on this phone with the file’s history.</string>
+    <string name="backup_export_action">Choose where to save</string>
+    <string name="backup_restore_action">Choose a backup file</string>
+    <string name="backup_privacy_note">AES-256 encryption with a key made from your password. No cloud, no account.</string>
+    <string name="backup_nothing_to_export">There is no history to back up yet.</string>
+    <string name="backup_password_match">Passwords match</string>
+    <string name="backup_check_action">Check file</string>
+    <string name="backup_restore_untouched">Your data was not changed.</string>
+    <string name="backup_password_show">Show password</string>
+    <string name="backup_password_hide">Hide password</string>
+
+    <!-- Settings -->
+    <string name="settings_value_on">On</string>
+    <string name="settings_backup_desc">Save or restore all history in one encrypted file</string>
+</resources>

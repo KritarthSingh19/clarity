@@ -54,7 +54,7 @@
     <string name="settings_delete_all">Delete all data</string>
     <string name="settings_delete_all_desc">Removes everything Clarity has stored on this phone</string>
     <string name="settings_delete_confirm_title">Delete all data?</string>
-    <string name="settings_delete_confirm_body">This permanently removes all history and sleep corrections. It cannot be undone.</string>
+    <string name="settings_delete_confirm_body">This permanently removes all history, app usage, goal and bedtime records and sleep corrections. Your settings stay. It cannot be undone.</string>
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_deleted">All data deleted</string>
     <string name="settings_privacy_note">Clarity has no internet access. Your data never leaves this phone and is not backed up.</string>
@@ -234,7 +234,7 @@
     <string name="wind_down_after_minutes">%1$d min on screen</string>
     <string name="wind_down_after_none">No phone use after your %1$s bedtime. Nice.</string>
     <string name="wind_down_after_off">Turn on bedtime wind-down to see how much you use your phone after bedtime.</string>
-    <string name="wind_down_after_note">Counted from bedtime until you fell asleep.</string>
+    <string name="wind_down_after_note">Counted from your bedtime until the end of the night.</string>
     <string name="wind_down_recent_title">Recent nights</string>
     <string name="wind_down_night_row">%1$s · %2$s · %3$s</string>
 
