@@ -142,16 +142,7 @@ class ClarityDatabase(
      */
     suspend fun replaceAllHistory(data: BackupData) {
         write { db ->
-            dailyStats.deleteAll(db)
-            sessions.deleteAll(db)
-            unlocks.deleteAll(db)
-            sleepWindows.deleteAll(db)
-            appDaily.deleteAll(db)
-            dailyStats.upsertAll(db, data.dailyStats)
-            sessions.insertAll(db, data.sessions)
-            unlocks.insertAll(db, data.unlockTimesMs)
-            data.sleepWindows.forEach { sleepWindows.put(db, it) }
-            appDaily.insertAll(db, data.appDaily)
+            backup.replaceAll(db, data)
             meta.clearSyncCursor(db)
         }
     }
