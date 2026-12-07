@@ -131,6 +131,7 @@ fun openUsageAccessSettings(context: Context) {
     try {
         context.startActivity(direct)
     } catch (e: ActivityNotFoundException) {
+        android.util.Log.w("ClarityUsageAccess", "Direct Usage Access page unavailable, opening the list", e)
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
     }
 }

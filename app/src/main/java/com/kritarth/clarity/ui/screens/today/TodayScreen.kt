@@ -49,6 +49,12 @@ import com.kritarth.clarity.ui.components.CIcon
 import com.kritarth.clarity.ui.components.ClarityIcon
 import com.kritarth.clarity.ui.components.EmptyState
 import com.kritarth.clarity.ui.components.ErrorCard
+import com.kritarth.clarity.ui.components.GoalsCard
+import com.kritarth.clarity.ui.components.InsightsSection
+import com.kritarth.clarity.ui.components.LoadPhase
+import com.kritarth.clarity.ui.components.ReportEntryCard
+import com.kritarth.clarity.ui.components.TopAppsCard
+import com.kritarth.clarity.ui.components.rememberNotificationAccess
 import com.kritarth.clarity.ui.components.GlassBanner
 import com.kritarth.clarity.ui.components.GlassSurface
 import com.kritarth.clarity.ui.components.HeroRing
@@ -78,15 +84,25 @@ fun TodayScreen(
     onOpenUsageSettings: () -> Unit,
     onRetrySync: () -> Unit,
     onOpenSleep: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenApps: (epochDay: Long) -> Unit,
+    onOpenApp: (packageName: String, epochDay: Long) -> Unit,
+    onOpenReport: (weekEndEpochDay: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
+    val goals by viewModel.goals.collectAsStateWithLifecycle()
+    val topApps by viewModel.topApps.collectAsStateWithLifecycle()
+    val insights by viewModel.insights.collectAsStateWithLifecycle()
+    val reportEntry by viewModel.report.collectAsStateWithLifecycle()
+    val notificationAccess = rememberNotificationAccess()
     val c = LocalClarityColors.current
     val formatters = rememberFormatters()
     val haptics = LocalHaptics.current
     val dateText = remember(ui.date) {
         DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(ui.date)
     }
+    val reportDateFormat = remember { DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()) }
     val interactive = root.hasUsageAccess
     val dim = if (root.hasUsageAccess) 1f else 0.6f
     val phaseSpec = tween<Float>(250, easing = ClarityEasing.Standard)
@@ -149,7 +165,14 @@ fun TodayScreen(
                         val usualLabel = ui.vsUsualPercent
                         val screenText = formatters.duration(ui.screenTimeMs)
                         val percent = (ui.ringFraction * 100f).toInt()
-                        val ringDescription = stringResource(R.string.a11y_ring_summary, screenText, percent)
+                        val goalLimit = goals.result?.screenTime?.limit
+                        val goalTick = if (goalLimit != null && ui.usualMs > 0L) goalLimit.toFloat() / ui.usualMs else null
+                        val ringSummary = stringResource(R.string.a11y_ring_summary, screenText, percent)
+                        val ringDescription = if (goalLimit != null) {
+                            ringSummary + ". " + stringResource(R.string.a11y_ring_goal, formatters.duration(goalLimit))
+                        } else {
+                            ringSummary
+                        }
                         GlassSurface(Modifier.fillMaxWidth(), radius = Dim.radiusXl) {
                             Column(
                                 Modifier.fillMaxWidth().padding(Dim.heroPadding),
@@ -160,6 +183,7 @@ fun TodayScreen(
                                     centerText = screenText,
                                     subtitle = stringResource(R.string.today_screen_time),
                                     description = ringDescription,
+                                    goalTick = goalTick,
                                 )
                                 if (usualLabel != null) {
                                     Spacer(Modifier.height(16.dp))
@@ -169,6 +193,19 @@ fun TodayScreen(
                         }
                     }
                 }
+            }
+        }
+
+        if (goals.result?.hasActiveGoal == true) {
+            item(key = "goals", contentType = "goals") {
+                GoalsCard(
+                    goals = goals,
+                    formatters = formatters,
+                    notificationsBlocked = !notificationAccess.enabled,
+                    onOpen = onOpenGoals,
+                    onOpenNotificationSettings = notificationAccess.openSettings,
+                    modifier = Modifier.contentWidth().alpha(dim),
+                )
             }
         }
 
@@ -213,6 +250,28 @@ fun TodayScreen(
                     loading = ui.phase == TodayPhase.Loading,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
+            }
+        }
+
+        item(key = "top-apps", contentType = "top-apps") {
+            TopAppsCard(
+                list = topApps,
+                resolver = viewModel.resolver,
+                formatters = formatters,
+                dateLabel = dateText,
+                maxRows = 5,
+                onOpenApp = { onOpenApp(it, ui.date.toEpochDay()) },
+                onSeeAll = { onOpenApps(ui.date.toEpochDay()) },
+                onRetry = viewModel::retryApps,
+                modifier = Modifier.contentWidth().alpha(dim),
+                shared = shared,
+            )
+        }
+
+        val insightsReport = insights.report
+        if (insights.phase == LoadPhase.Content && insightsReport != null && insightsReport.isAvailable && insightsReport.insights.isNotEmpty()) {
+            item(key = "insights", contentType = "insights") {
+                InsightsSection(insights, formatters, showNeedsData = false, modifier = Modifier.contentWidth().alpha(dim))
             }
         }
 
@@ -274,6 +333,25 @@ fun TodayScreen(
                         else -> HourChart(ui.hourly, formatters, interactive = interactive)
                     }
                 }
+            }
+        }
+
+        val entry = reportEntry
+        if (entry != null) {
+            item(key = "report-entry", contentType = "report-entry") {
+                ReportEntryCard(
+                    entry = entry,
+                    formatters = formatters,
+                    dateFormat = reportDateFormat,
+                    onOpen = { rect ->
+                        if (rect != null) {
+                            shared.begin(rect)
+                            haptics.gestureStart()
+                        }
+                        onOpenReport(entry.weekEnd.toEpochDay())
+                    },
+                    modifier = Modifier.contentWidth().alpha(dim),
+                )
             }
         }
     }

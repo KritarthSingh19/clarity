@@ -11,9 +11,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.model.AppSettings
+import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.domain.repository.AppGraph
+import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.components.ToastUi
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -40,10 +42,12 @@ data class SettingsUi(
     val exporting: Boolean,
     val deleting: Boolean,
     val loadFailed: Boolean,
+    /** v1.1 preferences (goals, bedtime, sleep target, weekly report); null until loaded or if they failed to load. */
+    val wellbeing: WellbeingSettings? = null,
 )
 
-/** Settings: app lock, retention, CSV export (Storage Access Framework) and delete-all. */
-class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
+/** Settings: app lock, retention, CSV export (Storage Access Framework), delete-all and the v1.1 wellbeing rows. */
+class SettingsViewModel(private val graph: AppGraph, private val features: FeatureGraph) : ViewModel() {
 
     private val exporting = MutableStateFlow(false)
     private val deleting = MutableStateFlow(false)
@@ -67,17 +71,26 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
             ),
         )
 
+    private fun wellbeingFlow(): Flow<WellbeingSettings?> = features.wellbeingSettings.settings
+        .map<WellbeingSettings, WellbeingSettings?> { it }
+        .catch { e ->
+            Log.e(TAG, "wellbeing settings failed: ${e.javaClass.simpleName}")
+            emit(null)
+        }
+
     private fun settingsFlow(): Flow<SettingsUi> = combine(
         graph.settingsRepository.settings,
         exporting,
         deleting,
-    ) { settings, isExporting, isDeleting ->
+        wellbeingFlow(),
+    ) { settings, isExporting, isDeleting, wellbeing ->
         SettingsUi(
             lockEnabled = settings.appLockEnabled,
             retentionDays = settings.retentionDays,
             exporting = isExporting,
             deleting = isDeleting,
             loadFailed = false,
+            wellbeing = wellbeing,
         )
     }.catch { e ->
         Log.e(TAG, "settings flow failed: ${e.javaClass.simpleName}")
@@ -104,6 +117,17 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         launchReporting("set retention") { graph.settingsRepository.setRetentionDays(days) }
     }
 
+    /** Sunday-evening weekly report notification on or off (the report screen itself is always available). */
+    fun setWeeklyReportNotification(enabled: Boolean) {
+        launchReporting("set weekly report") { features.wellbeingSettings.setWeeklyReportNotificationEnabled(enabled) }
+    }
+
+    /** Sleep target per night; ignored outside the allowed range. */
+    fun setSleepTarget(targetMs: Long) {
+        if (targetMs !in WellbeingSettings.MIN_SLEEP_TARGET_MS..WellbeingSettings.MAX_SLEEP_TARGET_MS) return
+        launchReporting("set sleep target") { features.wellbeingSettings.setSleepTarget(targetMs) }
+    }
+
     fun suggestedFileName(): String = "clarity-export-${LocalDate.now()}.csv"
 
     /** Writes the CSV to [uri] (picked through the system file picker). */
@@ -112,16 +136,16 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             exporting.value = true
             try {
-                val rows = withContext(Dispatchers.IO) {
-                    val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                    stream.use { graph.dataRepository.exportCsv(it) }
+                recoverable {
+                    val rows = withContext(Dispatchers.IO) {
+                        val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                        stream.use { graph.dataRepository.exportCsv(it) }
+                    }
+                    showToast(R.string.settings_export_done, rows)
+                }.onFailure { e ->
+                    Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.settings_export_failed)
                 }
-                showToast(R.string.settings_export_done, rows)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
-                showToast(R.string.settings_export_failed)
             } finally {
                 exporting.value = false
             }
@@ -134,20 +158,16 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             deleting.value = true
             try {
-                graph.dataRepository.deleteAll()
-                showToast(R.string.settings_deleted)
-                try {
-                    graph.widgetRefresher.updateAll()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
+                recoverable {
+                    graph.dataRepository.deleteAll()
+                    showToast(R.string.settings_deleted)
+                    recoverable { graph.widgetRefresher.updateAll() }.onFailure { e ->
+                        Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
+                    }
+                }.onFailure { e ->
+                    Log.e(TAG, "delete failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "delete failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
             } finally {
                 deleting.value = false
                 onFinished()
@@ -157,11 +177,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun launchReporting(what: String, block: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            recoverable { block() }.onFailure { e ->
                 Log.e(TAG, "$what failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
             }
@@ -181,8 +197,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         private const val TAG = "ClaritySettings"
         private const val TOAST_MS = 2_500L
 
-        fun factory(graph: AppGraph): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(graph) }
+        fun factory(graph: AppGraph, features: FeatureGraph): ViewModelProvider.Factory = viewModelFactory {
+            initializer { SettingsViewModel(graph, features) }
         }
     }
 }

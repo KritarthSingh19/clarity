@@ -30,6 +30,7 @@
 -keep class com.kritarth.clarity.MainActivity
 -keep class com.kritarth.clarity.widget.ClaritySmallWidgetReceiver
 -keep class com.kritarth.clarity.widget.ClarityMediumWidgetReceiver
+-keep class com.kritarth.clarity.tile.ClarityTileService
 
 # The Application class instantiates the graph reflectively-free, but keep its public constructor
 # stable for diagnostics.

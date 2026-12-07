@@ -272,6 +272,19 @@ class ClarityMotion(val reduced: Boolean) {
     val toast: AnimationSpec<Float> = s(0.75f, 500f)
     val shake: AnimationSpec<Float> = s(0.35f, 800f)
 
+    // v1.1 (docs/design/DESIGN.md section 17.1)
+    val goalFill: AnimationSpec<Float> = s(0.85f, 140f)
+    val appBarGrow: AnimationSpec<Float> = s(0.80f, 300f)
+    val listItemEnter: AnimationSpec<Float> = s(0.85f, 380f)
+    val dayChipSelect: AnimationSpec<Float> = s(0.80f, 600f)
+    val stepper: AnimationSpec<Float> = s(0.80f, 900f)
+    val consistencyGauge: AnimationSpec<Float> = s(0.85f, 100f)
+    val regularityReveal: AnimationSpec<Float> = s(0.80f, 260f)
+    val reportCardEnter: AnimationSpec<Float> = s(0.85f, 320f)
+    val reportWeekSwitch: AnimationSpec<Float> = s(0.90f, 400f)
+    val insightEnter: AnimationSpec<Float> = s(0.85f, 320f)
+    val backupStepSwap: AnimationSpec<Float> = s(0.85f, 420f)
+
     /** Duration helper: 0 when animations are removed, otherwise [ms]. */
     fun ms(ms: Int): Int = if (reduced) 0 else ms
 }

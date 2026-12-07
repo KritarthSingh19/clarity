@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,8 +43,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kritarth.clarity.R
 import com.kritarth.clarity.domain.model.AppSettings
+import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.ui.components.CIcon
 import com.kritarth.clarity.ui.components.ClarityIcon
+import com.kritarth.clarity.ui.components.NotificationStatus
+import com.kritarth.clarity.ui.components.ValueStepper
+import com.kritarth.clarity.ui.components.rememberFormatters
+import com.kritarth.clarity.ui.components.rememberNotificationAccess
 import com.kritarth.clarity.ui.components.ErrorCard
 import com.kritarth.clarity.ui.components.GlassDialog
 import com.kritarth.clarity.ui.components.GlassSurface
@@ -62,9 +68,18 @@ import com.kritarth.clarity.ui.theme.Dim
 import com.kritarth.clarity.ui.theme.LocalClarityColors
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onOpenGoals: () -> Unit,
+    onOpenWindDown: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
+    val notificationAccess = rememberNotificationAccess()
+    val formatters = rememberFormatters()
     val c = LocalClarityColors.current
     val haptics = LocalHaptics.current
     val context = LocalContext.current
@@ -107,13 +122,17 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
     }
 
     Box(modifier.fillMaxSize()) {
-        LazyColumn(
-            contentPadding = screenContentPadding(),
+        // A plain scrolling Column (not LazyColumn): the screen has a handful of rows, and every row must stay in
+        // the semantics tree so accessibility services and UI tests can find and scroll to off-screen rows.
+        Column(
             verticalArrangement = Arrangement.spacedBy(Dim.cardGap),
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(screenContentPadding()),
         ) {
-            item(key = "header", contentType = "header") {
+            run {
                 Text(
                     stringResource(R.string.settings_title),
                     style = ClarityType.headlineLarge,
@@ -123,11 +142,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             }
 
             if (ui.loadFailed) {
-                item(key = "error", contentType = "error") {
+                run {
                     ErrorCard(onRetry = viewModel::retry, modifier = Modifier.contentWidth())
                 }
             } else {
-                item(key = "security", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Column(Modifier.fillMaxWidth()) {
                             val switchEnabled = lockAvailable || ui.lockEnabled
@@ -150,9 +169,106 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                     }
                 }
 
-                item(key = "data", contentType = "group") {
+                ui.wellbeing?.let { wellbeing ->
+                    run {
+                        GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
+                            Column(Modifier.fillMaxWidth()) {
+                                val goalsOn = wellbeing.goals.isAnyActive
+                                SettingRow(
+                                    icon = CIcon.Goals,
+                                    title = stringResource(R.string.settings_section_wellbeing),
+                                    modifier = Modifier.glassClickable(role = Role.Button, onClick = onOpenGoals),
+                                    trailing = {
+                                        Text(
+                                            stringResource(if (goalsOn) R.string.settings_value_on else R.string.action_off),
+                                            style = ClarityType.body,
+                                            color = c.inkSecondary,
+                                        )
+                                        ClarityIcon(CIcon.Chevron, c.inkTertiary, size = 24.dp)
+                                    },
+                                )
+                                Divider()
+                                SettingRow(
+                                    icon = CIcon.Sleep,
+                                    title = stringResource(R.string.wind_down_title),
+                                    modifier = Modifier.glassClickable(role = Role.Button, onClick = onOpenWindDown),
+                                    trailing = {
+                                        Text(
+                                            if (wellbeing.bedtime.enabled) formatters.time(wellbeing.bedtime.bedtime) else stringResource(R.string.action_off),
+                                            style = ClarityType.body,
+                                            color = c.inkSecondary,
+                                        )
+                                        ClarityIcon(CIcon.Chevron, c.inkTertiary, size = 24.dp)
+                                    },
+                                )
+                                Divider()
+                                SettingRow(
+                                    icon = CIcon.Report,
+                                    title = stringResource(R.string.report_notification_setting),
+                                    description = stringResource(R.string.report_notification_setting_desc),
+                                    modifier = Modifier.switchRow(wellbeing.weeklyReportNotificationEnabled, true) { on ->
+                                        haptics.toggle(on)
+                                        if (on) notificationAccess.requestInContext()
+                                        viewModel.setWeeklyReportNotification(on)
+                                    },
+                                    trailing = { GlassSwitch(checked = wellbeing.weeklyReportNotificationEnabled, enabled = true) },
+                                )
+                                Divider()
+                                SettingRow(
+                                    icon = CIcon.Report,
+                                    title = stringResource(R.string.report_open),
+                                    modifier = Modifier.glassClickable(role = Role.Button, onClick = onOpenReport),
+                                    trailing = { ClarityIcon(CIcon.Chevron, c.inkTertiary, size = 24.dp) },
+                                )
+                                Divider()
+                                val target = wellbeing.sleepTargetMs
+                                val step = WellbeingSettings.SLEEP_TARGET_STEP_MS
+                                val targetText = formatters.duration(target)
+                                Column(Modifier.fillMaxWidth().padding(horizontal = Dim.cardPadding, vertical = 12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        ClarityIcon(CIcon.SleepDebt, c.accent, size = 24.dp)
+                                        Text(stringResource(R.string.sleep_target_title), style = ClarityType.bodyLarge, color = c.ink)
+                                    }
+                                    ValueStepper(
+                                        valueText = stringResource(R.string.sleep_target_value, targetText),
+                                        minusDescription = stringResource(R.string.sleep_target_decrease, targetText),
+                                        plusDescription = stringResource(R.string.sleep_target_increase, targetText),
+                                        canMinus = target - step >= WellbeingSettings.MIN_SLEEP_TARGET_MS,
+                                        canPlus = target + step <= WellbeingSettings.MAX_SLEEP_TARGET_MS,
+                                        onMinus = {
+                                            haptics.scrub()
+                                            viewModel.setSleepTarget(target - step)
+                                        },
+                                        onPlus = {
+                                            haptics.scrub()
+                                            viewModel.setSleepTarget(target + step)
+                                        },
+                                        valueStyle = ClarityType.title,
+                                    )
+                                }
+                                val anyNotifying = wellbeing.goals.isAnyActive || wellbeing.bedtime.enabled || wellbeing.weeklyReportNotificationEnabled
+                                if (anyNotifying && !notificationAccess.enabled) {
+                                    NotificationStatus(
+                                        notificationAccess,
+                                        Modifier.padding(horizontal = Dim.cardPadding).padding(bottom = 16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Column(Modifier.fillMaxWidth()) {
+                            SettingRow(
+                                icon = CIcon.Backup,
+                                title = stringResource(R.string.backup_title),
+                                description = stringResource(R.string.settings_backup_desc),
+                                modifier = Modifier.glassClickable(role = Role.Button, onClick = onOpenBackup),
+                                trailing = { ClarityIcon(CIcon.Chevron, c.inkTertiary, size = 24.dp) },
+                            )
+                            Divider()
                             SettingRow(
                                 icon = CIcon.Retention,
                                 title = stringResource(R.string.settings_retention),
@@ -217,7 +333,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                     }
                 }
 
-                item(key = "danger", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         SettingRow(
                             icon = CIcon.DeleteAll,
@@ -229,7 +345,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                     }
                 }
 
-                item(key = "privacy", contentType = "group") {
+                run {
                     GlassSurface(Modifier.contentWidth(), radius = Dim.radiusL) {
                         Row(
                             Modifier.fillMaxWidth().padding(Dim.cardPadding),

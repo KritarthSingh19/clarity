@@ -8,7 +8,36 @@
         tools:ignore="ProtectedPermissions" />
     <!-- Biometric / device-credential app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- Deliberately absent: INTERNET, ACCESS_NETWORK_STATE and every other network permission. -->
+    <!-- Calm goal, bedtime and weekly-report notifications. Runtime-requested (API 33+) and optional. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      WorkManager's own manifest declares ACCESS_NETWORK_STATE (for network constraints). Clarity never uses a network
+      constraint and promises no network access at all, so the merged manifest drops it.
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+    <!--
+      Deliberately absent: INTERNET, ACCESS_NETWORK_STATE and every other network permission,
+      QUERY_ALL_PACKAGES, SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED (WorkManager
+      re-schedules itself after a reboot), storage permissions (backup and CSV use the system file picker).
+    -->
+
+    <!--
+      Package visibility without QUERY_ALL_PACKAGES. Per-app names and icons are resolved only for packages that
+      appear in the usage events, but Android 11+ hides packages that are not visible to the caller, so launchable
+      apps (and the home launcher, which is excluded from per-app numbers) are declared visible here.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
 
     <application
         android:name=".App"
@@ -59,6 +88,25 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/clarity_widget_medium_info" />
         </receiver>
+
+        <!--
+          Quick Settings tile (today's screen time and unlocks; tap opens Clarity). Exported only because the
+          system must bind it, and protected by BIND_QUICK_SETTINGS_TILE so no other app can.
+          ACTIVE_TILE: the tile is updated on demand (TileService.requestListeningState), not kept bound.
+        -->
+        <service
+            android:name=".tile.ClarityTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_smartphone"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
 
     </application>
 </manifest>

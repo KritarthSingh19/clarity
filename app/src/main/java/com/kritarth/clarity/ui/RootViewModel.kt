@@ -1,5 +1,6 @@
 package com.kritarth.clarity.ui
 
+import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.Immutable
@@ -8,9 +9,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.kritarth.clarity.domain.model.AppLinks
 import com.kritarth.clarity.domain.model.SyncResult
 import com.kritarth.clarity.domain.repository.AppGraph
-import kotlinx.coroutines.CancellationException
+import com.kritarth.clarity.recoverable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,10 @@ data class RootUi(
         }
 }
 
+/** A screen requested by a notification or the Quick Settings tile ([AppLinks]); applied once the app is unlocked. */
+@Immutable
+data class DeepLink(val destination: String, val weekEndEpochDay: Long?)
+
 /**
  * App-wide state: lock, Usage Access permission, backfill on open. All blocking work runs on
  * dispatchers inside the repositories; the one non-suspend permission check is moved to IO here.
@@ -56,6 +62,25 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
 
     private val _state = MutableStateFlow(RootUi())
     val state: StateFlow<RootUi> = _state.asStateFlow()
+
+    private val _pendingLink = MutableStateFlow<DeepLink?>(null)
+
+    /** The destination waiting to be shown; stays set while the app lock is up and is cleared by [consumeLink]. */
+    val pendingLink: StateFlow<DeepLink?> = _pendingLink.asStateFlow()
+
+    /** Reads [AppLinks] extras from a launch or new intent. Intents without a destination are plain launches. */
+    fun handleIntent(intent: Intent?) {
+        val destination = intent?.getStringExtra(AppLinks.EXTRA_DESTINATION) ?: return
+        val week = intent.getLongExtra(AppLinks.EXTRA_WEEK_END_EPOCH_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+        // Remove the extras so a re-delivered intent (rotation, process restore) does not navigate again.
+        intent.removeExtra(AppLinks.EXTRA_DESTINATION)
+        intent.removeExtra(AppLinks.EXTRA_WEEK_END_EPOCH_DAY)
+        _pendingLink.value = DeepLink(destination, week)
+    }
+
+    fun consumeLink() {
+        _pendingLink.value = null
+    }
 
     private var collectors: List<Job> = emptyList()
     private var backfillJob: Job? = null
@@ -141,16 +166,16 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         backfillJob = viewModelScope.launch {
             _state.update { it.copy(backfilling = true, syncFailed = false) }
             try {
-                when (graph.usageRepository.backfill()) {
-                    is SyncResult.Updated -> backfilledOnce = true
-                    SyncResult.PermissionMissing -> _state.update { it.copy(hasUsageAccess = false) }
+                recoverable {
+                    when (graph.usageRepository.backfill()) {
+                        is SyncResult.Updated -> backfilledOnce = true
+                        SyncResult.PermissionMissing -> _state.update { it.copy(hasUsageAccess = false) }
+                    }
+                    graph.widgetRefresher.updateAll()
+                }.onFailure { e ->
+                    Log.e(TAG, "backfill failed: ${e.javaClass.simpleName}")
+                    _state.update { it.copy(syncFailed = true) }
                 }
-                graph.widgetRefresher.updateAll()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "backfill failed: ${e.javaClass.simpleName}")
-                _state.update { it.copy(syncFailed = true) }
             } finally {
                 _state.update { it.copy(backfilling = false) }
             }
@@ -158,11 +183,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private suspend fun guarded(what: String, block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        recoverable { block() }.onFailure { e ->
             Log.e(TAG, "$what failed: ${e.javaClass.simpleName}")
             _state.update { it.copy(startFailed = true) }
         }

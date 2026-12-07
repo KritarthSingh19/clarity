@@ -1,124 +1,142 @@
-# User Guide – Clarity
+# User Guide – Clarity v1.1
 
-Welcome to **Clarity**, your private digital wellbeing companion. This guide explains first-time setup, how to interpret metrics, and important limitations—especially around sleep estimation.
+This guide explains first-run setup, how to interpret metrics, limits of sleep estimation, and new features in version 1.1.
 
 ---
 
 ## First Run: Permissions & Setup
 
-### 1. Grant Usage Access
+### Grant Usage Access
 
-When you launch the app for the first time, it will request **Usage Access** permission from your device settings. This is a special Android permission that allows Clarity to read usage events (app launches, screen on/off times).
+1. Launch Clarity for the first time.
+2. Tap **Grant Usage Access** on the Onboarding screen.
+3. Open system settings → Apps → Clarity → Usage access and enable it.
+4. Return to Clarity; a backfill job will run in the background to import existing history.
 
-- Tap **Grant** when prompted in system dialogs.
-- If denied, go to:  
-  `Settings → Apps → Clarity → Usage access` and enable it manually.
-- Without this permission, the app cannot track any data.
+### Initial Configuration (Settings)
 
-### 2. Backfill Historical Data
-
-After granting usage access:
-
-- The app automatically scans available history from your OS (typically up to ~30–90 days depending on device).
-- You’ll see a progress indicator while backfilling occurs.
-- Once complete, navigate to **Today** to view restored metrics.
-
-> Note: Some devices may retain only recent usage data due to privacy policies or storage limits. Clarity respects this and displays whatever is available.
-
-### 3. Enable App Lock (Optional but Recommended)
-
-In **Settings → App Lock**, you can enable biometric authentication or a PIN/password to protect your data from unauthorized access.
-
-- Biometrics use Android’s secure enclave; no passwords are stored in plain text.
-- You may still export or delete data without unlocking, but sensitive views require auth.
+- **Data Retention**: Default is 90 days. Adjust if you want shorter/longer storage.
+- **Daily Goals**: Toggle off by default. Set limits for total screen time and unlock count when ready.
+- **Bedtime Wind-down**: Choose a bedtime and reminder time; notifications respect your notification permissions.
+- **App Lock**: Enable biometric or PIN lock to protect sensitive screens (Settings, Sleep analysis).
 
 ---
 
 ## Understanding the Metrics
 
-### Today Screen (Hero Ring + Glass Cards)
+### Today Screen
 
-| Metric | Meaning |
-|--------|---------|
-| **Unlocks** | Number of times your device was unlocked today. High values suggest frequent interaction; low may indicate focus or idle time. |
-| **Screen Time** | Total minutes spent with the screen on since last boot (or since app started if rebooted). Includes all apps and system UI. |
-| **Sessions** | Distinct periods of active usage separated by ≥5 minutes of inactivity. Helps identify binge vs. sporadic use. |
-| **Longest Session** | Duration of your most continuous usage block today. Useful for spotting deep-focus or distraction-heavy stretches. |
+- **Unlocks**: Number of times you unlocked the phone today.
+- **Screen Time**: Total minutes spent with apps since boot.
+- **Sessions**: Count of distinct usage sessions.
+- **Longest Session**: Duration of your longest continuous app session.
 
-### Trends Screen (7-Day & 30-Day Charts)
+### Trends (7-day / 30-day)
 
-- Shows daily averages and totals over selected periods.
-- Tap any bar to see exact values and breakdown by session count.
-- Supports pinch-to-zoom on supported devices.
+Charts show:
+- Hourly breakdown of unlocks and screen time.
+- Comparison between weekdays and weekends.
+- App icons with names from PackageManager for top apps only (packages that appear in usage events).
 
-### Sleep Screen (Night Timeline)
+Tap any app card to see its **7-day trend**.
 
-Clarity estimates your sleep window based on screen-off activity between **21:00 and 11:00**.
+### Sleep Screen
 
-#### How Estimation Works
+- **Estimated Window**: The longest period without screen activity between 21:00–11:00, minimum 3 hours.
+- **Manual Correction**: Tap the window to adjust start/end times if needed; corrections are saved locally.
+- **After Bedtime Usage**: Minutes and unlocks counted after your chosen bedtime (shown nightly).
 
-1. The app records all screen-off events during the night.
-2. It identifies contiguous periods of ≥3 hours with no detected screen usage.
-3. Among these, it selects the longest one as your estimated sleep window.
-4. You can manually adjust the start/end times if needed (e.g., for naps or irregular schedules).
+### Sleep Insights (v1.1)
 
-#### Limitations & Accuracy Notes
-
-- **Minimum duration**: Only windows ≥3 hours are considered valid. Shorter breaks won’t count toward sleep estimation.
-- **Time range**: Must fall entirely within 21:00–11:00. Events outside this window are ignored for sleep calculation.
-- **Device dependency**: Accuracy depends on how faithfully your device reports screen-off events. Some manufacturers throttle or delay reporting, which may reduce precision.
-- **Manual correction**: If Clarity’s estimate seems off (e.g., you woke up early but the app shows late), tap “Edit” to correct manually. Corrections are saved locally and affect future estimations.
-- **No real-time monitoring**: Sleep estimation is retrospective—it uses historical data, not live biometric or location signals.
-
-> ⚠️ Clarity does **not** claim medical accuracy for sleep tracking. Use it as a behavioral aid, not a diagnostic tool.
+Available only after at least 7 days of data:
+- **Consistency Score**: Variation in bed/wake times over the last 7 and 30 days (lower = more consistent).
+- **Sleep Debt**: Difference between your actual sleep average and your target (default 8 hours).
+- **Regularity Chart**: Visualizes bedtime patterns.
 
 ---
 
-## Data Retention & Export
+## Daily Goals & Nudges (v1.1)
 
-- Default retention period: **90 days**.
-- You can change this in **Settings → Data Retention**.
-- To export all data:  
-  `Settings → CSV Export` → Tap “Export All”. The file downloads to your Downloads folder.
-- To delete everything:  
-  `Settings → Delete All Data`. This removes local database and resets app state (does not affect system usage logs).
+### Setting Limits
 
----
+In Settings → Goals:
+- Enable **Screen Time Limit** or **Unlock Count Limit**.
+- Enter a daily threshold (e.g., 2 hours screen time, 5 unlocks).
 
-## Widgets
+### Progress Display
 
-### Small Widget
+- Today screen shows progress bars for each active goal.
+- Widgets display current day’s totals and remaining allowance.
 
-Shows today’s screen time and unlock count. Updates hourly via WorkManager.
+### Gentle Nudges
 
-### Medium Widget
-
-Displays today’s stats plus last night’s estimated sleep window. Includes a subtle frosted glass overlay matching the app theme.
-
-To add widgets:
-- Long press home screen → “Widgets” → Find **Clarity**.
-- Drag to desired size (small or medium).
-- Tap widget to open full app view.
+- When you cross a limit, Clarity sends **one calm notification** per goal per day (no nagging).
+- Notifications respect your system notification permissions; they can be disabled in Settings if desired.
 
 ---
 
-## Troubleshooting
+## Bedtime Wind-down (v1.1)
 
-| Issue | Solution |
-|-------|----------|
-| No data shown after granting usage access | Wait 1–2 minutes for backfill; check if device supports long-term usage logs. |
-| Sleep estimate seems wrong | Manually adjust in Sleep screen → “Edit Window”. Ensure at least 3 hours of screen-off within 21:00–11:00. |
-| Widget not updating | Pull down on home screen to refresh; ensure device has internet for widget sync (Clarity itself uses no network). |
-| App crashes on launch | Reboot device, clear app cache (`Settings → Apps → Clarity → Storage → Clear Cache`), then relaunch. |
+1. Go to Settings → Bedtime and set:
+   - **Bedtime**: When you plan to sleep.
+   - **Reminder**: A few minutes before bedtime for a gentle nudge.
+2. The app counts usage after your bedtime and displays the total on the Sleep screen each morning.
+3. Notifications at reminder time require notification permission; they are non-intrusive.
+
+---
+
+## Weekly Report Card (v1.1)
+
+Every Sunday evening:
+- A summary for the past week appears in the **Report** tab.
+- Includes totals and averages, best/worst day, sleep average, goal streaks, and change versus last week.
+- One notification opens the report screen; it respects your notification settings.
+
+---
+
+## Insights (v1.1)
+
+Insights appear on Today and Trends screens only after 7 days of data:
+- **Peak Unlock Hour**: The hour with most unlocks.
+- **Weekday vs Weekend**: Differences in usage patterns.
+- **App Following Unlocks**: Which app most often opens immediately after an unlock.
+Each insight explains the numbers behind it (e.g., “You unlocked 12 times between 9–10 AM; that’s your peak hour”).
+
+---
+
+## Quick Settings Tile (v1.1)
+
+A tile on your quick settings shows today's screen time and unlocks. Tap it to open Clarity directly from the home screen or notification shade.
+
+---
+
+## Encrypted Backup & Restore (v1.1)
+
+### Exporting Data
+
+1. Open Settings → Backup.
+2. Choose **Export All History**.
+3. Select a destination file using the system file picker.
+4. Enter a password; Clarity encrypts the file with Argon2id or PBKDF2-HMAC-SHA256 + AES-256-GCM (random salt/nonce, authenticated header).
+
+### Restoring Data
+
+1. Open Settings → Backup → **Restore**.
+2. Choose an encrypted backup file from storage.
+3. Enter the original password; Clarity validates the password and file integrity before proceeding.
+4. Confirm replacement of local data when prompted. No cloud sync occurs at any step.
+
+---
+
+## Limits & Caveats
+
+- **Sleep Estimation**: Relies on screen-off detection between 21:00–11:00; requires a minimum 3-hour inactivity window. Manual corrections are supported but may affect consistency scores.
+- **Insights Availability**: Some insights (sleep consistency, app-following patterns) require at least 7 days of data.
+- **Goal Nudges**: Only one notification per goal per day to avoid annoyance; disable notifications in system settings if needed.
+- **Backup Security**: Encryption keys are stored locally on the device; factory reset or uninstall without backup will make data unrecoverable unless you have an exported file and password.
 
 ---
 
 ## Support & Feedback
 
-Since Clarity is privacy-focused and offline-first, there are no servers or analytics teams to contact. For issues:
-
-- Check `docs/ARCHITECTURE.md` for internal design decisions.
-- Review logs via Android Studio (`adb logcat`) if debugging locally.
-- Export your data before uninstalling; all personal info remains on-device only.
-
-Enjoy mindful usage with Clarity!
+All logic is open-source. For questions, inspect `docs/ARCHITECTURE.md` and the source code directly.
