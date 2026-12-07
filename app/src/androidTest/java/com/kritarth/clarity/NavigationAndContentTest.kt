@@ -46,12 +46,13 @@ class NavigationAndContentTest {
         compose.openTab(R.string.nav_trends)
         compose.awaitHeading(R.string.trends_title)
         compose.onNode(tabMatcher(compose.str(R.string.nav_trends))).assertIsSelected()
-        compose.awaitAnyText(R.string.trends_range_7, R.string.trends_avg_screen_time)
+        compose.awaitText(R.string.trends_range_7)
+        compose.awaitDescription(R.string.trends_avg_screen_time)
         // Switching the range works.
         compose.awaitText(R.string.trends_range_30)
         compose.onNodeWithText(compose.str(R.string.trends_range_30)).performClick()
         compose.waitForIdle()
-        compose.awaitText(R.string.trends_avg_screen_time)
+        compose.awaitDescription(R.string.trends_avg_screen_time)
     }
 
     @Test
