@@ -36,7 +36,7 @@ class ClarityMediumWidget : GlanceAppWidget() {
         val snapshot = WidgetSnapshotLoader.load(context)
         provideContent {
             val description = if (snapshot.hasUsageAccess) {
-                WidgetFormat.todaySummary(context, snapshot) + ". " +
+                WidgetFormat.todaySummary(context, snapshot, allGoals = true) + ". " +
                     WidgetFormat.sleepSummary(context, snapshot.lastNightSleep)
             } else {
                 context.getString(R.string.widget_needs_access)
@@ -57,7 +57,7 @@ private fun MediumContent(context: Context, snapshot: WidgetSnapshot) {
     // Frame padding 14 dp on both sides, divider column 1 dp + 12 dp gaps on both sides of it.
     val halfWidth: Dp = ((LocalSize.current.width - 28.dp - 25.dp) / 2f).coerceAtLeast(0.dp)
     Row(modifier = GlanceModifier.fillMaxSize()) {
-        TodayColumn(context, snapshot, GlanceModifier.defaultWeight().fillMaxHeight())
+        TodayColumn(context, snapshot, GlanceModifier.defaultWeight().fillMaxHeight(), perGoal = true)
         Spacer(GlanceModifier.width(12.dp))
         Column(modifier = GlanceModifier.fillMaxHeight().padding(vertical = 12.dp)) {
             Box(
