@@ -7,7 +7,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -75,6 +80,24 @@ fun ClarityRule.awaitAnyText(vararg ids: Int) {
 fun ClarityRule.awaitText(@StringRes id: Int) = awaitAnyText(id)
 
 fun ClarityRule.backButton(): SemanticsNodeInteraction = onNodeWithContentDescription(str(R.string.action_back))
+
+/** Waits for a node whose content description contains the string resource (e.g. merged-semantics tiles). */
+fun ClarityRule.awaitDescription(@StringRes id: Int) {
+    val d = str(id)
+    waitUntil(ASYNC_TIMEOUT_MS) {
+        onAllNodes(hasContentDescription(d, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+}
+
+/** Scrolls the node into view, then swipes the list up so the row clears the floating bottom bar overlay. */
+fun ClarityRule.scrollClearOfBottomBar(node: SemanticsNodeInteraction): SemanticsNodeInteraction {
+    node.performScrollTo()
+    onAllNodes(hasScrollAction()).onFirst().performTouchInput {
+        swipeUp(startY = bottom * 0.5f, endY = top + height * 0.2f)
+    }
+    waitForIdle()
+    return node
+}
 
 fun ClarityRule.awaitBackButton() {
     val d = str(R.string.action_back)

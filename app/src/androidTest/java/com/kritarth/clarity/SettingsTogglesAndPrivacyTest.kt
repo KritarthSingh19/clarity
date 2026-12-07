@@ -100,7 +100,7 @@ class SettingsTogglesAndPrivacyTest {
     fun deleteDialogOpensAndCancelKeepsData() {
         compose.openTab(R.string.nav_settings)
         compose.awaitText(R.string.settings_delete_all)
-        compose.onNodeWithText(compose.str(R.string.settings_delete_all)).performScrollTo().performClick()
+        compose.scrollClearOfBottomBar(compose.onNodeWithText(compose.str(R.string.settings_delete_all))).performClick()
         compose.awaitText(R.string.settings_delete_confirm_title)
         compose.onNodeWithText(compose.str(R.string.settings_delete_confirm_body)).assertExists()
         compose.onNodeWithText(compose.str(R.string.action_cancel)).performClick()
