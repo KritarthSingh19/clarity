@@ -59,10 +59,18 @@ class ClarityDatabase(
     val meta: MetaDao = MetaDao(this)
     val appDaily: AppDailyDao = AppDailyDao(this)
     val ledger: NotificationLedgerDao = NotificationLedgerDao(this)
+    val backup: BackupDao = BackupDao(this)
 
     /** Runs [block] against the database on the IO dispatcher. Use only for reads. */
     suspend fun <T> read(block: (SupportSQLiteDatabase) -> T): T =
         withContext(Dispatchers.IO) { block(helper.readableDatabase) }
+
+    /**
+     * Like [read], but holds the write lock so no write can happen between the statements of [block]: the result
+     * is one consistent snapshot (used by the backup export). Does not notify observers.
+     */
+    suspend fun <T> readSnapshot(block: (SupportSQLiteDatabase) -> T): T =
+        writeMutex.withLock { withContext(Dispatchers.IO) { block(helper.readableDatabase) } }
 
     /**
      * Runs [block] in one transaction (committed when it returns, rolled back when it throws) and then
