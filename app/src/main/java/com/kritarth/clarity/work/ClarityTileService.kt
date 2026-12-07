@@ -3,6 +3,7 @@
 // security/, di/ and domain/usecase/). Kotlin does not require the directory to match the package.
 package com.kritarth.clarity.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -41,6 +42,9 @@ class ClarityTileService : TileService() {
         refreshJob = scope.launch { refresh() }
     }
 
+    // The PendingIntent overload only exists from API 34 (used below); minSdk is 31, so the Intent overload
+    // is the only option on API 31-33.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, MainActivity::class.java)
