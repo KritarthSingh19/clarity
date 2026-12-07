@@ -117,7 +117,7 @@ A tile on your quick settings shows today's screen time and unlocks. Tap it to o
 1. Open Settings → Backup.
 2. Choose **Export All History**.
 3. Select a destination file using the system file picker.
-4. Enter a password; Clarity encrypts the file with Argon2id or PBKDF2-HMAC-SHA256 + AES-256-GCM (random salt/nonce, authenticated header).
+4. Enter a password; Clarity encrypts the file with PBKDF2-HMAC-SHA256 (600,000 iterations) + AES-256-GCM (random salt/nonce, authenticated header).
 
 ### Restoring Data
 

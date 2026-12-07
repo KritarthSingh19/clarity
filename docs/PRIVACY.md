@@ -1,114 +1,50 @@
-# Privacy Policy – Clarity v1.1
+# Privacy
 
-Clarity is a **private, offline-first** digital wellbeing tool. This document explains exactly what data we collect, where it lives, how it’s protected, and our strict no-network policy for version 1.1.
+Clarity is built so that your usage data never leaves your phone. This page describes what the app stores, how it protects it, and what it cannot do.
 
----
+## What Clarity reads
 
-## What Data Is Collected?
+With the **Usage access** permission you grant during onboarding, Clarity reads Android's usage events through `UsageStatsManager`:
 
-Clarity collects **only** usage events provided by your Android operating system via the Usage Access API:
+- screen on/off and unlock events,
+- which app was in the foreground, and when.
 
-- App launch times
-- Screen on/off transitions
-- Package names of foreground apps
-- Timestamps for each event
+From these it computes unlocks, screen time, sessions, per-app time and an estimate of when you slept. It does not read contacts, location, messages, files, the camera or the microphone, and it has no account or sign-in.
 
-No personal identifiers (name, email, location, contacts) are ever collected. No device IDs or advertising IDs are stored beyond what’s required for local functionality.
+## Where data is stored
 
----
+Everything is stored in the app's private storage on the device:
 
-## Where Is Data Stored?
+- **Database:** `clarity.db`, encrypted with SQLCipher (AES-256). A random database passphrase is generated on first launch. It is stored only in wrapped form, encrypted with a non-exportable AES-256-GCM key in the Android Keystore (StrongBox when the device has it, otherwise the hardware-backed Keystore).
+- **Settings:** stored with Jetpack DataStore. These are preferences only, not usage history.
 
-All data resides **exclusively on your device**:
+Android cloud backup and device-to-device transfer are disabled for all app data (`allowBackup="false"` and data-extraction rules that exclude every domain).
 
-- **Encrypted SQLite database** (`clarity.db`) located at:  
-  `/data/data/com.kritarth.clarity/databases/clarity.db`
-- Encrypted using a master key derived from Android Keystore.
-- No cloud sync, no external storage uploads, no backup to Google Drive or other services unless explicitly enabled by user (and even then, only local CSV exports).
+## No network access
 
-### Backup Rules
+The app declares **no** network permission: no `INTERNET` and no `ACCESS_NETWORK_STATE`. It contains no network library and no analytics, crash-reporting, advertising or tracking SDK. Without the `INTERNET` permission, Android does not let the app open network connections at all.
 
-By default:
-- Automatic backups are **disabled**.
-- The app does not participate in Android’s automatic backup system.
-- Manual backups via `adb pull` require root access and are the user’s responsibility.
+The build pipeline enforces this. A release is rejected if its merged manifest requests a network permission, and an on-device UI test checks the installed app's permissions.
 
----
+## App lock
 
-## Encryption & Security
+When app lock is on, Clarity asks for biometrics or the device PIN before showing any data. Its screens are also excluded from screenshots and from the recent-apps preview (`FLAG_SECURE`).
 
-### Database Encryption
+## Exports and backups
 
-- The entire database is encrypted using AES-256-GCM.
-- The encryption key is generated once per install and stored in Android Keystore (hardware-backed if available).
-- If you factory reset or uninstall the app, the key is lost—data cannot be recovered without reinstalling and re-authenticating with biometrics/PIN.
+Data leaves the app only when you export it yourself, to a location you pick in the system file picker:
 
-### App Lock
+- **CSV export:** your history as a plain, unencrypted CSV file. Treat it like any other personal file.
+- **Encrypted backup:** your history and settings, encrypted with a password you choose. The key is derived with PBKDF2-HMAC-SHA256 (600,000 iterations by default, random 16-byte salt); the data is encrypted with AES-256-GCM (random 12-byte nonce). The file header is authenticated, so a modified file is rejected. A wrong password and a damaged file give the same error. The password is not stored anywhere: if you forget it, the backup cannot be opened.
 
-- Optional biometric or PIN-based lock protects access to sensitive screens (Settings, Sleep analysis).
-- Authentication uses Android’s secure credential storage; no passwords are logged or transmitted.
+## Retention and deletion
 
-### Backup Encryption (v1.1)
+- History older than the retention period is deleted automatically. The default is 90 days; you can choose 30, 90, 180 or 365 days in Settings.
+- **Delete all data** in Settings removes all history, app usage, goal and bedtime records and sleep corrections. Your settings are kept.
+- Uninstalling the app removes its database and the Keystore key that protects it.
 
-- Exported backup files use Argon2id or PBKDF2-HMAC-SHA256 with a high iteration count + AES-256-GCM.
-- Random salt and nonce are generated per file; authenticated header includes format version.
-- Restore validates the password and file integrity before replacing local data.
+Clarity only deletes its own copy. The usage history that Android itself keeps is not affected.
 
-### No Secrets Hardcoded
+## Verifying these claims
 
-- API keys, secrets, or tokens are never included in the codebase.
-- All cryptographic operations occur on-device using trusted hardware when possible.
-
----
-
-## Network Access Policy
-
-**Clarity has NO network permissions.**
-
-- The `AndroidManifest.xml` does not declare any `<uses-permission android:name="android.permission.INTERNET"/>`.
-- No HTTP/HTTPS calls are made under any circumstances.
-- Widgets update via local WorkManager jobs, not remote fetches.
-- CSV exports happen locally; files remain on device until manually shared or deleted.
-
----
-
-## Data Retention & Deletion
-
-### Default Retention Period
-
-- **90 days** of usage history is retained by default.
-- You can adjust this in `Settings → Data Retention`.
-- Older data beyond the retention window is automatically purged during sync cycles (handled via WorkManager).
-
-### Manual Deletion
-
-At any time, you may:
-1. Export all data as CSV (`Settings → CSV Export`).
-2. Delete everything locally (`Settings → Delete All Data`), which removes the encrypted database and resets app state.
-
-Note: System-level usage logs retained by Android are unaffected—Clarity only deletes its own stored copy.
-
----
-
-## Third-Party Dependencies
-
-Clarity uses **only** libraries listed in `gradle/libs.versions.toml`. No external analytics, telemetry, or tracking SDKs are included. All dependencies are open-source and auditable.
-
----
-
-## Compliance & Transparency
-
-This app complies with:
-- GDPR (data minimization, right to erasure)
-- CCPA (no sale of data)
-- Android’s Usage Access guidelines
-
-We do not share data with advertisers, researchers, or any third parties—including the developers behind this project.
-
----
-
-## Changes to This Policy
-
-This policy may be updated if Clarity evolves. Any changes will be noted in `docs/PRIVACY.md` and reflected in the next release notes.
-
-For questions or concerns, inspect the source code directly—all logic is open-source and verifiable.
+The source code is public. The permissions are in [`app/src/main/AndroidManifest.xml`](../app/src/main/AndroidManifest.xml), the database setup in [`ClarityDatabase.kt`](../app/src/main/java/com/kritarth/clarity/data/db/ClarityDatabase.kt), and the backup format in [`BackupCrypto.kt`](../app/src/main/java/com/kritarth/clarity/security/BackupCrypto.kt).
