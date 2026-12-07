@@ -1,6 +1,7 @@
 package com.kritarth.clarity
 
 import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
