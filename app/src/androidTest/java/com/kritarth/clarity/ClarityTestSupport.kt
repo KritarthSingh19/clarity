@@ -1,0 +1,71 @@
+package com.kritarth.clarity
+
+import android.Manifest
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.test.rule.GrantPermissionRule
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+
+/** How long async data (usage backfill, database reads) may take before a test fails. */
+const val ASYNC_TIMEOUT_MS = 20_000L
+
+typealias ClarityRule = AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>
+
+/** Grants the notification permission first so no system dialog steals focus from the toggles under test. */
+fun clarityRuleChain(compose: ClarityRule): TestRule =
+    RuleChain
+        .outerRule(GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS))
+        .around(compose)
+
+fun newClarityRule(): ClarityRule = createAndroidComposeRule<MainActivity>()
+
+fun ClarityRule.str(@StringRes id: Int): String = activity.getString(id)
+
+private val IsTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+private val IsHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+fun tabMatcher(label: String): SemanticsMatcher = IsTab and hasText(label)
+
+fun headingMatcher(title: String): SemanticsMatcher = IsHeading and hasText(title)
+
+/** Waits until the main stage is up (bottom bar visible), i.e. past splash, lock and onboarding. */
+fun ClarityRule.awaitMainStage() {
+    val today = str(R.string.nav_today)
+    waitUntil(ASYNC_TIMEOUT_MS) { onAllNodes(tabMatcher(today)).fetchSemanticsNodes().isNotEmpty() }
+}
+
+fun ClarityRule.openTab(@StringRes labelRes: Int) {
+    onNode(tabMatcher(str(labelRes))).performClick()
+}
+
+fun ClarityRule.awaitHeading(@StringRes titleRes: Int) {
+    val title = str(titleRes)
+    waitUntil(ASYNC_TIMEOUT_MS) { onAllNodes(headingMatcher(title)).fetchSemanticsNodes().isNotEmpty() }
+}
+
+fun ClarityRule.awaitAnyText(vararg ids: Int) {
+    val texts = ids.map { str(it) }
+    waitUntil(ASYNC_TIMEOUT_MS) {
+        texts.any { onAllNodes(hasText(it, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+}
+
+fun ClarityRule.awaitText(@StringRes id: Int) = awaitAnyText(id)
+
+fun ClarityRule.backButton(): SemanticsNodeInteraction = onNodeWithContentDescription(str(R.string.action_back))
+
+fun ClarityRule.awaitBackButton() {
+    val d = str(R.string.action_back)
+    waitUntil(ASYNC_TIMEOUT_MS) { onAllNodes(hasContentDescription(d)).fetchSemanticsNodes().isNotEmpty() }
+}
