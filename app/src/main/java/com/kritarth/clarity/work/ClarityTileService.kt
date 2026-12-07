@@ -14,9 +14,9 @@ import com.kritarth.clarity.MainActivity
 import com.kritarth.clarity.R
 import com.kritarth.clarity.appGraph
 import com.kritarth.clarity.featureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.domain.model.AppLinks
 import com.kritarth.clarity.domain.usecase.WidgetSnapshotProvider
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,7 +72,7 @@ class ClarityTileService : TileService() {
     private suspend fun refresh() {
         val tile = qsTile ?: return
         val graph = applicationContext.appGraph
-        try {
+        recoverable {
             if (!graph.usageEventSource.hasUsageAccess()) {
                 tile.label = getString(R.string.tile_label)
                 tile.subtitle = getString(R.string.tile_needs_access)
@@ -94,9 +94,7 @@ class ClarityTileService : TileService() {
             )
             tile.state = Tile.STATE_ACTIVE
             tile.updateTile()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        }.onFailure { e ->
             // Nothing is known: show the tile as inactive without numbers instead of stale or invented ones.
             Log.e(TAG, "Tile refresh failed: ${e.javaClass.name}: ${e.message}")
             tile.label = getString(R.string.tile_label)

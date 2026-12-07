@@ -15,6 +15,7 @@ import com.kritarth.clarity.domain.model.SleepWindow
 import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.domain.repository.AppGraph
 import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.components.AfterBedtimeUi
 import com.kritarth.clarity.ui.components.LoadPhase
 import com.kritarth.clarity.ui.components.SleepInsightsUi
@@ -22,7 +23,6 @@ import com.kritarth.clarity.ui.components.TimeSpan
 import com.kritarth.clarity.ui.components.ToastUi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -145,11 +145,7 @@ class SleepViewModel(private val graph: AppGraph, private val features: FeatureG
     /** Writes the wind-down settings (enable, bedtime, reminder lead). */
     fun setBedtime(settings: BedtimeSettings) {
         viewModelScope.launch {
-            try {
-                features.wellbeingSettings.setBedtime(settings)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            recoverable { features.wellbeingSettings.setBedtime(settings) }.onFailure { e ->
                 Log.e(TAG, "set bedtime failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
             }
@@ -160,11 +156,7 @@ class SleepViewModel(private val graph: AppGraph, private val features: FeatureG
     fun setSleepTarget(targetMs: Long) {
         if (targetMs !in WellbeingSettings.MIN_SLEEP_TARGET_MS..WellbeingSettings.MAX_SLEEP_TARGET_MS) return
         viewModelScope.launch {
-            try {
-                features.wellbeingSettings.setSleepTarget(targetMs)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            recoverable { features.wellbeingSettings.setSleepTarget(targetMs) }.onFailure { e ->
                 Log.e(TAG, "set sleep target failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
             }
@@ -201,14 +193,14 @@ class SleepViewModel(private val graph: AppGraph, private val features: FeatureG
         viewModelScope.launch {
             _saving.value = true
             try {
-                graph.sleepRepository.setUserSleep(night, startMs, endMs)
-                showToast(R.string.sleep_saved)
-                onSaved()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "save failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
+                recoverable {
+                    graph.sleepRepository.setUserSleep(night, startMs, endMs)
+                    showToast(R.string.sleep_saved)
+                    onSaved()
+                }.onFailure { e ->
+                    Log.e(TAG, "save failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
+                }
             } finally {
                 _saving.value = false
             }
@@ -220,25 +212,17 @@ class SleepViewModel(private val graph: AppGraph, private val features: FeatureG
     fun reset() {
         val night = selected.value ?: LocalDate.now()
         viewModelScope.launch {
-            try {
-                graph.sleepRepository.clearUserSleep(night)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            val result = recoverable { graph.sleepRepository.clearUserSleep(night) }
+            result.onFailure { e ->
                 Log.e(TAG, "reset failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
-                return@launch
             }
-            refreshWidgets()
+            if (result.isSuccess) refreshWidgets()
         }
     }
 
     private suspend fun refreshWidgets() {
-        try {
-            graph.widgetRefresher.updateAll()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        recoverable { graph.widgetRefresher.updateAll() }.onFailure { e ->
             Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
         }
     }

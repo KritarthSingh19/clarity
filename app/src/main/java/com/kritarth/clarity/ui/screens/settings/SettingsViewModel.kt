@@ -14,8 +14,8 @@ import com.kritarth.clarity.domain.model.AppSettings
 import com.kritarth.clarity.domain.model.WellbeingSettings
 import com.kritarth.clarity.domain.repository.AppGraph
 import com.kritarth.clarity.domain.repository.FeatureGraph
+import com.kritarth.clarity.recoverable
 import com.kritarth.clarity.ui.components.ToastUi
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -136,16 +136,16 @@ class SettingsViewModel(private val graph: AppGraph, private val features: Featu
         viewModelScope.launch {
             exporting.value = true
             try {
-                val rows = withContext(Dispatchers.IO) {
-                    val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                    stream.use { graph.dataRepository.exportCsv(it) }
+                recoverable {
+                    val rows = withContext(Dispatchers.IO) {
+                        val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                        stream.use { graph.dataRepository.exportCsv(it) }
+                    }
+                    showToast(R.string.settings_export_done, rows)
+                }.onFailure { e ->
+                    Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.settings_export_failed)
                 }
-                showToast(R.string.settings_export_done, rows)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "export failed: ${e.javaClass.simpleName}")
-                showToast(R.string.settings_export_failed)
             } finally {
                 exporting.value = false
             }
@@ -158,20 +158,16 @@ class SettingsViewModel(private val graph: AppGraph, private val features: Featu
         viewModelScope.launch {
             deleting.value = true
             try {
-                graph.dataRepository.deleteAll()
-                showToast(R.string.settings_deleted)
-                try {
-                    graph.widgetRefresher.updateAll()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
+                recoverable {
+                    graph.dataRepository.deleteAll()
+                    showToast(R.string.settings_deleted)
+                    recoverable { graph.widgetRefresher.updateAll() }.onFailure { e ->
+                        Log.e(TAG, "widget refresh failed: ${e.javaClass.simpleName}")
+                    }
+                }.onFailure { e ->
+                    Log.e(TAG, "delete failed: ${e.javaClass.simpleName}")
+                    showToast(R.string.error_generic)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "delete failed: ${e.javaClass.simpleName}")
-                showToast(R.string.error_generic)
             } finally {
                 deleting.value = false
                 onFinished()
@@ -181,11 +177,7 @@ class SettingsViewModel(private val graph: AppGraph, private val features: Featu
 
     private fun launchReporting(what: String, block: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            recoverable { block() }.onFailure { e ->
                 Log.e(TAG, "$what failed: ${e.javaClass.simpleName}")
                 showToast(R.string.error_generic)
             }
