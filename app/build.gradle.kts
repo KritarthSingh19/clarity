@@ -11,8 +11,8 @@ android {
         applicationId = "com.kritarth.clarity"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // app_name is generated per build type (never hardcoded in the manifest or strings.xml) so the debug
